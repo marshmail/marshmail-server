@@ -363,7 +363,12 @@ How the main parts of the API behave, with the related settings.
     `/api/v1/attachments/a_…?inline=1` (unknown cids are dropped).
   - Replies and forwards: a body not downloaded yet is fetched first (up to 10 s); the
     quote is the sanitised HTML of the original (its text without HTML), with the inline
-    pictures it shows copied to the draft under the same cid. A forward also carries the
+    pictures it shows copied to the draft under the same cid. An HTML quote is balanced
+    (stray end tags dropped, open elements closed), its `<style>` sheets are scoped to the
+    quote, and it is wrapped in an element with the class `silo_quote`, like Gmail's
+    `gmail_quote`: a `blockquote` with a Gmail-like inline style for a reply, a `div` for a
+    forward. silo-web keeps that element as an opaque block and saves it back unchanged; the
+    server stores and sends `bodyHtml` as given. A forward also carries the
     original's attachments (new `attachments` rows sharing the blob, `ref_count` + 1;
     their ids belong in `attachmentIds`), also for the filter action `forwardTo`.
     `POST /drafts` returns `warnings`: `quote_unavailable` (no body: the quote is the

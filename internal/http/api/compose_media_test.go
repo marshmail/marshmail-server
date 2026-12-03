@@ -18,6 +18,7 @@ import (
 	"github.com/emersion/go-imap/v2"
 
 	"github.com/silopost/silo-server/internal/http/api"
+	"github.com/silopost/silo-server/internal/mailview"
 	"github.com/silopost/silo-server/internal/testutil/imaptest"
 	"github.com/silopost/silo-server/internal/testutil/smtptest"
 )
@@ -208,7 +209,7 @@ UPDATE blobs SET ref_count = ref_count - 1 WHERE sha256 IN (SELECT blob_sha256 F
 		forget(media)
 		d, _ := createDraft(s.h, media, "forward")
 		if len(d.Warnings) != 0 || d.Subject != "Fwd: Media with PDF" || !strings.Contains(d.BodyHTML, "Look") ||
-			!strings.Contains(d.BodyHTML, `src="cid:`+logoCID+`"`) || len(d.Attachments) != 2 {
+			!strings.Contains(d.BodyHTML, `</p><div class="silo_quote"><p>Look <img src="cid:`+logoCID+`"`) || len(d.Attachments) != 2 {
 			t.Fatalf("forward: %+v", d)
 		}
 		var logo, pdf api.UploadInfo
@@ -238,6 +239,10 @@ UPDATE blobs SET ref_count = ref_count - 1 WHERE sha256 IN (SELECT blob_sha256 F
 		d = save(got, map[string]any{"to": []map[string]string{{"email": "ewa@firma.pl"}}, "subject": got.Subject,
 			"bodyHtml": got.BodyHTML, "attachmentIds": ids(got)})
 		raw := string(sendNow(d))
+		// The quote is sent as saved.
+		if sent, _ := mailview.ExtractBodies([]byte(raw)); sent != got.BodyHTML {
+			t.Errorf("sent HTML differs from the saved body:\n%s\n%s", sent, got.BodyHTML)
+		}
 		for _, want := range []string{"multipart/mixed", "multipart/related", "multipart/alternative", "Content-Id: <" + logoCID + ">",
 			"Content-Disposition: inline", `filename=oferta.pdf`, "Content-Disposition: attachment"} {
 			if !strings.Contains(raw, want) {
@@ -256,7 +261,10 @@ UPDATE blobs SET ref_count = ref_count - 1 WHERE sha256 IN (SELECT blob_sha256 F
 	t.Run("reply quotes a body that was not downloaded", func(t *testing.T) {
 		forget(plain)
 		d, _ := createDraft(s.h, plain, "reply")
-		if len(d.Warnings) != 0 || !strings.Contains(d.BodyHTML, "Plain body line") || !strings.Contains(d.BodyHTML, "<blockquote>") {
+		// A text original is quoted as editable paragraphs, without the
+		// verbatim marker.
+		if len(d.Warnings) != 0 || !strings.Contains(d.BodyHTML, "Plain body line") || !strings.Contains(d.BodyHTML, "<blockquote>") ||
+			strings.Contains(d.BodyHTML, "silo_quote") {
 			t.Errorf("reply after download: %+v", d)
 		}
 		if n := s.count(`SELECT count(*) FROM messages WHERE id = $1 AND body_state = 'full'`, plain); n != 1 {
@@ -267,10 +275,11 @@ UPDATE blobs SET ref_count = ref_count - 1 WHERE sha256 IN (SELECT blob_sha256 F
 		if len(d.Warnings) != 1 || d.Warnings[0] != "quote_unavailable" || !strings.Contains(d.BodyHTML, "<blockquote>") {
 			t.Errorf("reply without content: %+v", d)
 		}
-		// A reply to an HTML message quotes its sanitised HTML with the
-		// inline picture copied (same cid).
+		// A reply to an HTML message quotes its sanitised HTML, marked as a
+		// verbatim quote, with the inline picture copied (same cid).
 		d, _ = createDraft(s.h, media, "reply")
-		if !strings.Contains(d.BodyHTML, `src="cid:`+logoCID+`"`) || len(d.Attachments) != 1 || !d.Attachments[0].Inline {
+		if !strings.Contains(d.BodyHTML, `src="cid:`+logoCID+`"`) || len(d.Attachments) != 1 || !d.Attachments[0].Inline ||
+			!strings.Contains(d.BodyHTML, ` wrote:</p><blockquote class="silo_quote" style="`) {
 			t.Errorf("reply to html: %+v", d)
 		}
 	})

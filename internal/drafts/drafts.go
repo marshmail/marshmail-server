@@ -374,8 +374,11 @@ func quoteHeader(o *original) string {
 
 // prefill fills recipients, subject and body of a reply or forward (plan
 // 3.8/3.9; the same for every client). quote is the HTML of the original
-// (quoteOf).
-func prefill(mode, self string, o *original, quote string) (f mail.DraftFields) {
+// (prepare). A verbatim quote (the HTML of an HTML original, verbatimQuote)
+// is wrapped in an element with the class quoteClass: a blockquote drawn like
+// Gmail's for a reply, a div for a forward. Editors that know the class keep
+// it as an opaque block; older ones parse it like any other HTML.
+func prefill(mode, self string, o *original, quote string, verbatim bool) (f mail.DraftFields) {
 	set := &addrSet{seen: map[string]bool{self: true}}
 	switch mode {
 	case ModeReply, ModeReplyAll:
@@ -392,12 +395,19 @@ func prefill(mode, self string, o *original, quote string) (f mail.DraftFields) 
 			set.add(&f.To, o.to...)
 			set.add(&f.Cc, o.cc...)
 		}
-		f.BodyHTML = "<p></p><p>On " + html.EscapeString(quoteHeader(o)) + " wrote:</p><blockquote>" + quote + "</blockquote>"
+		open := "<blockquote>"
+		if verbatim {
+			open = `<blockquote class="` + quoteClass + `" style="` + quoteStyle + `">`
+		}
+		f.BodyHTML = "<p></p><p>On " + html.EscapeString(quoteHeader(o)) + " wrote:</p>" + open + quote + "</blockquote>"
 	case ModeForward:
 		f.Subject = prefixed(o.subject, "Fwd:", "fw:")
 		var to []string
 		for _, a := range o.to {
 			to = append(to, a.Email)
+		}
+		if verbatim {
+			quote = `<div class="` + quoteClass + `">` + quote + "</div>"
 		}
 		f.BodyHTML = "<p></p><p>---------- Forwarded message ---------<br>From: " + html.EscapeString(quoteHeader(o)) +
 			"<br>Subject: " + html.EscapeString(o.subject) + "<br>To: " + html.EscapeString(strings.Join(to, ", ")) + "</p>" +
@@ -454,7 +464,7 @@ func (s *Service) Create(ctx context.Context, p CreateParams) (*Draft, error) {
 		if pc, err = s.prepare(ctx, p.UserID, p.ReplyTo, p.Mode, o); err != nil {
 			return nil, err
 		}
-		nd.DraftFields = prefill(p.Mode, self, o, pc.quote)
+		nd.DraftFields = prefill(p.Mode, self, o, pc.quote, pc.verbatim)
 		for _, a := range pc.copies {
 			nd.HasAttachments = nd.HasAttachments || !a.inline || a.cid == ""
 		}
