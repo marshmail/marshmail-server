@@ -367,11 +367,12 @@ func closingBrace(s string) int {
 			return -1
 		}
 		i += j
-		if s[i] == '{' {
+		switch {
+		case s[i] == '{':
 			depth++
-		} else if depth == 0 {
+		case depth == 0:
 			return i
-		} else {
+		default:
 			depth--
 		}
 	}
