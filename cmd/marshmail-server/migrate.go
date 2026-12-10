@@ -6,17 +6,17 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/store"
 )
 
-// migrateCmd implements `silo-server migrate up|down|version`. It needs only
-// SILO_DATABASE_URL.
+// migrateCmd implements `marshmail-server migrate up|down|version`. It needs only
+// MARSHMAIL_DATABASE_URL.
 func migrateCmd(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("migrate", flag.ContinueOnError)
 	yes := fs.Bool("yes", false, "confirm `down`, which drops every table")
 	if len(args) == 0 {
-		return errors.New("usage: silo-server migrate up|down|version [--yes]")
+		return errors.New("usage: marshmail-server migrate up|down|version [--yes]")
 	}
 	action := args[0]
 	if err := fs.Parse(args[1:]); err != nil {
@@ -28,7 +28,7 @@ func migrateCmd(ctx context.Context, args []string) error {
 		return fmt.Errorf("config: %w", err)
 	}
 	if cfg.DatabaseURL == "" {
-		return errors.New("SILO_DATABASE_URL is required")
+		return errors.New("MARSHMAIL_DATABASE_URL is required")
 	}
 
 	switch action {

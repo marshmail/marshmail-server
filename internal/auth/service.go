@@ -1,4 +1,4 @@
-// Package auth implements sign-in (mode imap), Silo sessions and the login
+// Package auth implements sign-in (mode imap), Marshmail sessions and the login
 // rate limits (plan 3.15). HTTP concerns (cookies, CSRF) live in internal/http/api.
 package auth
 
@@ -19,12 +19,12 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/imapx"
-	"github.com/silopost/silo-server/internal/ratelimit"
-	"github.com/silopost/silo-server/internal/secrets"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/imapx"
+	"github.com/marshmail/marshmail-server/internal/ratelimit"
+	"github.com/marshmail/marshmail-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // Session lifetimes (plan 3.15): sliding idle expiry and absolute cap.
@@ -40,7 +40,7 @@ const (
 
 // Session kinds (sessions.kind): the channel a session token is accepted on.
 const (
-	KindCookie = "cookie" // browser: silo_session cookie + CSRF header
+	KindCookie = "cookie" // browser: marshmail_session cookie + CSRF header
 	KindBearer = "bearer" // native client: Authorization: Bearer
 )
 
@@ -71,7 +71,7 @@ const (
 var (
 	// ErrInvalidCredentials is returned for every failed sign-in, whatever the cause.
 	ErrInvalidCredentials = errors.New("auth: invalid credentials")
-	// ErrUpstream means the mail server is unreachable and Silo cannot verify the user offline.
+	// ErrUpstream means the mail server is unreachable and Marshmail cannot verify the user offline.
 	ErrUpstream = errors.New("auth: mail server unavailable")
 	// ErrUnauthenticated means the session token is missing, unknown or expired.
 	ErrUnauthenticated = errors.New("auth: no valid session")
@@ -208,7 +208,7 @@ func (s *Service) throttle(ip, login string) time.Duration {
 }
 
 // loginIdentity maps the typed login to the sender address and IMAP username
-// per SILO_DEFAULT_LOGIN_FORMAT.
+// per MARSHMAIL_DEFAULT_LOGIN_FORMAT.
 func (s *Service) loginIdentity(in string) (addr, username string, ok bool) {
 	if in == "" || len(in) > 254 || strings.ContainsAny(in, " \t\r\n") {
 		return "", "", false

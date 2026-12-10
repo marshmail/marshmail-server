@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/search"
+	"github.com/marshmail/marshmail-server/internal/search"
 )
 
 // SearchVersion is the version of the search_tsv tokenizer (messages.

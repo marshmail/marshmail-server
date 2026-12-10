@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mail"
 )
 
 // ErrAccountLocked means the account ("From") of a reply or forward cannot change;
@@ -34,7 +34,7 @@ func (s *Service) moveDraft(ctx context.Context, p UpdateParams, from int64) (*D
 	if err != nil {
 		return nil, err
 	}
-	domain := "silo.invalid"
+	domain := "marshmail.invalid"
 	if i := strings.LastIndexByte(self, '@'); i >= 0 && i < len(self)-1 {
 		domain = self[i+1:]
 	}
@@ -77,7 +77,7 @@ WHERE id = ANY($1) AND user_id = $2 AND blob_sha256 IS NOT NULL AND (message_id 
 		if n != len(p.AttachmentIDs) {
 			return invalid("unknown attachment id")
 		}
-		nd := mail.NewDraft{AccountID: to, UserID: p.UserID, SiloDraftID: "d_" + randomToken(),
+		nd := mail.NewDraft{AccountID: to, UserID: p.UserID, MarshmailDraftID: "d_" + randomToken(),
 			MessageIDHdr: randomToken() + "@" + domain, DraftFields: mail.DraftFields{
 				From: mail.Address{Name: name, Email: self}, To: p.To, Cc: p.Cc, Bcc: p.Bcc,
 				Subject: p.Subject, BodyHTML: p.BodyHTML, HasAttachments: hasAtt,
@@ -87,9 +87,9 @@ WHERE id = ANY($1) AND user_id = $2 AND blob_sha256 IS NOT NULL AND (message_id 
 		}
 		if _, err := tx.Exec(ctx, `
 INSERT INTO drafts (message_id, user_id, account_id, to_addrs, cc_addrs, bcc_addrs, subject, body_html, body_json,
-  attachment_ids, version, silo_draft_id)
+  attachment_ids, version, marshmail_draft_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`, newID, p.UserID, to, addrJSON(p.To), addrJSON(p.Cc),
-			addrJSON(p.Bcc), p.Subject, p.BodyHTML, []byte(p.BodyJSON), p.AttachmentIDs, version+1, nd.SiloDraftID); err != nil {
+			addrJSON(p.Bcc), p.Subject, p.BodyHTML, []byte(p.BodyJSON), p.AttachmentIDs, version+1, nd.MarshmailDraftID); err != nil {
 			return fmt.Errorf("drafts: insert moved draft: %w", err)
 		}
 		// Uploads go with the draft before the old message (and, by cascade,
@@ -110,7 +110,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`, newID, p.UserID, to
 		if _, err := mail.RefreshMessages(ctx, tx, to, []int64{newID}, p.Origin); err != nil {
 			return err
 		}
-		ev := map[string]any{"draftId": newID, "accountId": to, "version": version + 1, "source": "silo", "previousDraftId": p.ID}
+		ev := map[string]any{"draftId": newID, "accountId": to, "version": version + 1, "source": "marshmail", "previousDraftId": p.ID}
 		if p.Origin != "" {
 			ev["origin"] = p.Origin
 		}

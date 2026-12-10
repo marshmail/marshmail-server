@@ -15,12 +15,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/blob"
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/search"
-	"github.com/silopost/silo-server/internal/store"
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/search"
+	"github.com/marshmail/marshmail-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
 )
 
 // corpus is a generated mailbox for the search tests.
@@ -37,10 +37,10 @@ var (
 		{Name: "Jan Kowalski", Email: "jan.kowalski@firma.pl"}, {Name: "Anna Nowak", Email: "anna@nowak.pl"},
 		{Name: "Łukasz Żółtowski", Email: "lukasz@zolto.pl"}, {Name: "Zofia Wiśniewska", Email: "zofia@example.com"},
 		{Name: "Newsletter", Email: "news@lists.example.com"}, {Name: "", Email: "noreply@bank.pl"},
-		{Name: "Grzegorz Brzęczyszczykiewicz", Email: "grzegorz@chrzaszczyrzewoszyce.pl"}, {Name: "Me", Email: "me@silo.test"},
+		{Name: "Grzegorz Brzęczyszczykiewicz", Email: "grzegorz@chrzaszczyrzewoszyce.pl"}, {Name: "Me", Email: "me@marshmail.test"},
 	}
 	recipients = []mail.Address{
-		{Name: "Me", Email: "me@silo.test"}, {Name: "Piotr Zieliński", Email: "piotr@x.pl"}, {Name: "Ewa", Email: "ewa@firma.pl"},
+		{Name: "Me", Email: "me@marshmail.test"}, {Name: "Piotr Zieliński", Email: "piotr@x.pl"}, {Name: "Ewa", Email: "ewa@firma.pl"},
 	}
 	subjectWords = []string{"Faktura", "oferta", "Q4", "spotkanie", "Łódź", "raport", "umowa", "najmu", "zażółć",
 		"gęślą", "jaźń", "newsletter", "przypomnienie", "Re:", "pilne", "projekt", "Alfa", "2024", "budżet"}
@@ -95,9 +95,9 @@ func newCorpus(t *testing.T) *corpus {
 			t.Fatal(err)
 		}
 	}
-	must(pool.QueryRow(ctx, `INSERT INTO users (email, settings) VALUES ('me@silo.test', '{"timezone":"Europe/Warsaw"}') RETURNING id`).Scan(&c.uid))
+	must(pool.QueryRow(ctx, `INSERT INTO users (email, settings) VALUES ('me@marshmail.test', '{"timezone":"Europe/Warsaw"}') RETURNING id`).Scan(&c.uid))
 	must(pool.QueryRow(ctx, `INSERT INTO accounts (user_id, email, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, username, secret_enc)
-VALUES ($1, 'me@silo.test', 'h', 1, 'none', 'h', 1, 'none', 'me', '\x00') RETURNING id`, c.uid).Scan(&c.acc))
+VALUES ($1, 'me@marshmail.test', 'h', 1, 'none', 'h', 1, 'none', 'me', '\x00') RETURNING id`, c.uid).Scan(&c.acc))
 	for _, f := range folderSet {
 		var id int64
 		must(pool.QueryRow(ctx, `INSERT INTO mailbox_folders (account_id, user_id, name, name_raw, role, uidvalidity) VALUES ($1, $2, $3, $3, $4, 1) RETURNING id`,
@@ -166,7 +166,7 @@ func (c *corpus) generate(t *testing.T, n int, seed int64) {
 		if len(cc) > 0 {
 			fmt.Fprintf(&h, "Cc: %s\r\n", addrHeader(cc))
 		}
-		fmt.Fprintf(&h, "Subject: %s\r\nMessage-ID: <gen%d@silo.test>\r\nDate: %s\r\nMIME-Version: 1.0\r\n",
+		fmt.Fprintf(&h, "Subject: %s\r\nMessage-ID: <gen%d@marshmail.test>\r\nDate: %s\r\nMIME-Version: 1.0\r\n",
 			mime.QEncoding.Encode("utf-8", subject), k, date.Format(time.RFC1123Z))
 		if from.Email == "news@lists.example.com" {
 			h.WriteString("List-Id: Newsletter <news.lists.example.com>\r\n")
@@ -291,7 +291,7 @@ var propertyQueries = []string{
 	`"umowa najmu"`, `"najmu umowa"`, `"dzień dobry"`, "abc-123", "abc", "1.5", "e-mail", "100%",
 	"faktura OR raport", "faktura | spotkanie", "{oferta raport umowa}", "-faktura", "-{faktura oferta}", "faktura -raport",
 	"(faktura OR oferta) -pilne", "faktura AND budżet",
-	"from:jan", "from:kowalski", "from:ŁUKASZ", "from:\"Anna Nowak\"", "from:(jan OR zofia)", "-from:me@silo.test",
+	"from:jan", "from:kowalski", "from:ŁUKASZ", "from:\"Anna Nowak\"", "from:(jan OR zofia)", "-from:me@marshmail.test",
 	"to:piotr", "to:me", "cc:ewa", "cc:\"Piotr Zieliński\"", "bcc:ukryty", "-bcc:ukryty", "deliveredto:firma.pl",
 	"subject:faktura", "subject:(oferta q4)", "subject:\"umowa najmu\"", "subject:zazolc", "-subject:re",
 	"has:attachment", "-has:attachment", "has:attachment -zdjecie", "has:userlabels", "has:nouserlabels",
@@ -302,7 +302,7 @@ var propertyQueries = []string{
 	"before:2024/01/31", "after:2024/01/31", "before:2024-06-05", "after:2024/6/5", "older:2025/01/01", "newer:2026/01/01",
 	"older_than:2d", "newer_than:2d", "older_than:1y", "newer_than:6m", "before:2024/13/40",
 	"larger:5M", "smaller:100K", "larger:1G", "larger:50000 smaller:150000", "larger:big",
-	"list:lists.example.com", "-list:example", "rfc822msgid:<gen7@silo.test>", "rfc822msgid:gen8@silo.test",
+	"list:lists.example.com", "-list:example", "rfc822msgid:<gen7@marshmail.test>", "rfc822msgid:gen8@marshmail.test",
 	"from:jan has:attachment is:unread", "{from:anna to:piotr} -in:inbox", "foo:bar", "@@@", "jan.kowalski@firma.pl",
 }
 

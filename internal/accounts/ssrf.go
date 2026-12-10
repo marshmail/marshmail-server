@@ -6,11 +6,11 @@ import (
 	"net"
 	"net/netip"
 
-	"github.com/silopost/silo-server/internal/netx"
+	"github.com/marshmail/marshmail-server/internal/netx"
 )
 
 // ErrHostNotAllowed means a custom server host resolves to a non-public address
-// that is not on SILO_CUSTOM_SERVER_ALLOWLIST (anti-SSRF, plan 3.15).
+// that is not on MARSHMAIL_CUSTOM_SERVER_ALLOWLIST (anti-SSRF, plan 3.15).
 var ErrHostNotAllowed = netx.ErrHostNotAllowed
 
 // resolver is the part of net.Resolver the check needs (replaceable in tests).

@@ -11,11 +11,14 @@ import (
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/migrations"
+	"github.com/marshmail/marshmail-server/migrations"
 )
 
 // migrateLockKey is the pg_advisory_lock key serializing migrations across
-// concurrently starting silo-server instances.
+// concurrently starting marshmail-server instances.
+//
+// The value spells "SILOMIG" after the project's former name; it stays so that
+// instances of a Silopost release and of this one still exclude each other.
 const migrateLockKey int64 = 0x53494c4f4d4947 // "SILOMIG"
 
 // MigrateUp applies all pending migrations. It is a no-op when up to date.

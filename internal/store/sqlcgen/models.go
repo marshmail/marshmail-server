@@ -95,7 +95,7 @@ type Draft struct {
 	Version             int32
 	UpdatedAt           pgtype.Timestamptz
 	ServerSyncedVersion int32
-	SiloDraftID         string
+	MarshmailDraftID    string
 }
 
 type Event struct {

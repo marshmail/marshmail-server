@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/backup"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/backup"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // TestRestoreGivesUp: Message-IDs that never arrive stay staged with

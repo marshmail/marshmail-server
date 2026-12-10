@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	silomail "github.com/silopost/silo-server/internal/mail"
+	marshmail "github.com/marshmail/marshmail-server/internal/mail"
 )
 
 // TestRandomOperationsReconcile applies random sequences of server-side
@@ -35,7 +35,7 @@ func TestRandomOperationsReconcile(t *testing.T) {
 					}
 					from := "anna@example.com"
 					if i%2 == 1 {
-						from = "dev@silo.test"
+						from = "dev@marshmail.test"
 					}
 					pool = append(pool, simple(from, "bob@example.com", subj, id, baseTime.Add(time.Duration(c*100+i)*time.Hour), extra...))
 					prev = id
@@ -73,7 +73,7 @@ func TestRandomOperationsReconcile(t *testing.T) {
 					k := l[rng.Intn(len(l))]
 					fl := flagSets[rng.Intn(len(flagSets))]
 					must(t, e.tx(func(tx pgx.Tx) error {
-						return silomail.ApplyFlags(e.ctx, tx, e.folders[k.folder], k.uid, fl, uint64(step+10))
+						return marshmail.ApplyFlags(e.ctx, tx, e.folders[k.folder], k.uid, fl, uint64(step+10))
 					}))
 				case op < 9: // expunge
 					l := locs()
@@ -82,12 +82,12 @@ func TestRandomOperationsReconcile(t *testing.T) {
 					}
 					k := l[rng.Intn(len(l))]
 					must(t, e.tx(func(tx pgx.Tx) error {
-						_, err := silomail.LocationVanished(e.ctx, tx, e.folders[k.folder], []uint32{k.uid})
+						_, err := marshmail.LocationVanished(e.ctx, tx, e.folders[k.folder], []uint32{k.uid})
 						return err
 					}))
 				default: // orphan gc
 					must(t, e.tx(func(tx pgx.Tx) error {
-						_, err := silomail.PurgeOrphans(e.ctx, tx, e.accountID, time.Now().Add(time.Minute))
+						_, err := marshmail.PurgeOrphans(e.ctx, tx, e.accountID, time.Now().Add(time.Minute))
 						return err
 					}))
 				}

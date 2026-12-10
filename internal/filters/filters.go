@@ -27,8 +27,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/ops"
-	"github.com/silopost/silo-server/internal/search"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/search"
 )
 
 // Limits of a filter.
@@ -280,7 +280,7 @@ SELECT count(*) FROM labels WHERE id = ANY($1) AND user_id = $2 AND account_id =
 	return nil
 }
 
-// ErrUnsupported is returned for forwardTo without a forwarder (never in silo-server).
+// ErrUnsupported is returned for forwardTo without a forwarder (never in marshmail-server).
 var ErrUnsupported = errors.New("filters: action not supported")
 
 const filterCols = `id, user_id, account_id, name, criteria, actions, enabled, position, created_at, updated_at`

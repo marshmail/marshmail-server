@@ -99,7 +99,7 @@ var parserCases = []parserCase{
 	{q: "to:anna", ast: "to:anna", sql: "m.recipients_text ILIKE $3", args: "%anna%"},
 	{q: "cc:piotr", ast: "cc:piotr", sql: "EXISTS (SELECT 1 FROM jsonb_array_elements(m.cc_addrs) e WHERE concat_ws(' ', e->>'name', e->>'email') ILIKE $3)", args: "%piotr%"},
 	{q: "bcc:ukryty", ast: "bcc:ukryty", sql: "EXISTS (SELECT 1 FROM jsonb_array_elements(m.bcc_addrs) e WHERE concat_ws(' ', e->>'name', e->>'email') ILIKE $3)", args: "%ukryty%"},
-	{q: "deliveredto:me@silo.test", ast: "deliveredto:me@silo.test", sql: "m.recipients_text ILIKE $3", args: "%me@silo.test%"},
+	{q: "deliveredto:me@marshmail.test", ast: "deliveredto:me@marshmail.test", sql: "m.recipients_text ILIKE $3", args: "%me@marshmail.test%"},
 	{q: "list:newsletter.example.com", ast: "list:newsletter.example.com", sql: "COALESCE(m.list_id, '') ILIKE $3", args: "%newsletter.example.com%"},
 	{q: "rfc822msgid:<abc@x>", ast: "rfc822msgid:abc@x", sql: "m.message_id_hdr = $3", args: "abc@x"},
 	// Subject.
@@ -243,7 +243,7 @@ func TestDocLimits(t *testing.T) {
 
 func TestMatcherBasics(t *testing.T) {
 	v := MessageView{
-		Subject: "Oferta na Q4", FromText: "Jan Kowalski <jan@firma.pl>", RecipientsText: "anna@silo.test",
+		Subject: "Oferta na Q4", FromText: "Jan Kowalski <jan@firma.pl>", RecipientsText: "anna@marshmail.test",
 		Cc: []Address{{Name: "Piotr", Email: "piotr@x.pl"}}, Date: time.Date(2024, 1, 30, 23, 30, 0, 0, time.UTC),
 		Size: 6 << 20, HasAttachments: true, Unread: true, SystemLabels: []string{"INBOX", "STARRED"},
 		FolderLabels: []string{"Faktury"}, UserLabels: []string{"Work/Projects"}, Attachments: []string{"oferta.pdf"},

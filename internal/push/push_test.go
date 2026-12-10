@@ -19,12 +19,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/store"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // One Postgres container for the package; every test has its own user.
@@ -173,7 +173,7 @@ func newEnv(t *testing.T) *env {
 		t.Skip("integration test skipped with -short")
 	}
 	if testPool == nil {
-		if os.Getenv("SILO_REQUIRE_DOCKER") == "true" {
+		if os.Getenv("MARSHMAIL_REQUIRE_DOCKER") == "true" {
 			t.Fatalf("postgres container unavailable: %v", dockerError)
 		}
 		t.Skipf("docker unavailable: %v", dockerError)
@@ -183,8 +183,8 @@ func newEnv(t *testing.T) *env {
 	e.svc = New(Options{Pool: testPool, Config: config.PushConfig{
 		Enabled: true, ExpoSendURL: e.expo.srv.URL + "/send", ExpoReceiptsURL: e.expo.srv.URL + "/receipts",
 	}})
-	must(t, testPool.QueryRow(e.ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, fmt.Sprintf("push%d@silo.test", n)).Scan(&e.userID))
-	e.account = e.newAccount(fmt.Sprintf("me%d@silo.test", n))
+	must(t, testPool.QueryRow(e.ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, fmt.Sprintf("push%d@marshmail.test", n)).Scan(&e.userID))
+	e.account = e.newAccount(fmt.Sprintf("me%d@marshmail.test", n))
 	e.session = e.newSession()
 	e.token = fmt.Sprintf("ExponentPushToken[tok%d]", n)
 	e.device = e.register(e.session, e.token, nil)
@@ -235,7 +235,7 @@ func (e *env) deliver(account, folder int64, from string, notify bool, flags ...
 	e.t.Helper()
 	e.nextUID++
 	e.msgCount++
-	hdr := fmt.Sprintf("From: Alice Sender <%s>\r\nTo: me@silo.test\r\nSubject: Secret subject %d\r\nMessage-ID: <m%d-%d@silo.test>\r\nDate: %s\r\n\r\n",
+	hdr := fmt.Sprintf("From: Alice Sender <%s>\r\nTo: me@marshmail.test\r\nSubject: Secret subject %d\r\nMessage-ID: <m%d-%d@marshmail.test>\r\nDate: %s\r\n\r\n",
 		from, e.msgCount, e.userID, e.msgCount, time.Now().Format(time.RFC1123Z))
 	var id int64
 	must(e.t, pgx.BeginFunc(e.ctx, testPool, func(tx pgx.Tx) error {
@@ -347,7 +347,7 @@ func TestNotifyNewInboxMessage(t *testing.T) {
 	}
 	// No content leaves the server: sender, subject, snippet, addresses.
 	raw := e.expo.raw[0]
-	for _, secret := range []string{"Alice", "alice@example.org", "Secret subject", "Confidential", "@silo.test"} {
+	for _, secret := range []string{"Alice", "alice@example.org", "Secret subject", "Confidential", "@marshmail.test"} {
 		if strings.Contains(raw, secret) {
 			t.Errorf("push request contains %q: %s", secret, raw)
 		}
@@ -413,7 +413,7 @@ func TestNotifyDataOnly(t *testing.T) {
 		t.Errorf("titled message = %v", m)
 	}
 	raw := e.expo.raw[0]
-	for _, secret := range []string{"Alice", "alice@example.org", "Secret subject", "Confidential", "@silo.test"} {
+	for _, secret := range []string{"Alice", "alice@example.org", "Secret subject", "Confidential", "@marshmail.test"} {
 		if strings.Contains(raw, secret) {
 			t.Errorf("push request contains %q: %s", secret, raw)
 		}
@@ -463,7 +463,7 @@ func TestNotifyNothingToSend(t *testing.T) {
 	})
 	t.Run("account not in accountIds", func(t *testing.T) {
 		e := newEnv(t)
-		other := e.newAccount(fmt.Sprintf("other%d@silo.test", seq.Add(1)))
+		other := e.newAccount(fmt.Sprintf("other%d@marshmail.test", seq.Add(1)))
 		e.register(e.session, e.token, []int64{other})
 		e.deliver(e.account, e.inbox, "alice@example.org", true)
 		if n := len(e.notifyJobs()); n != 0 {

@@ -1,4 +1,4 @@
-module github.com/silopost/silo-server
+module github.com/marshmail/marshmail-server
 
 go 1.26.0
 

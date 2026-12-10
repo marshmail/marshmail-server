@@ -3,10 +3,10 @@ package main
 import (
 	"log/slog"
 
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/discover"
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/netx"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/discover"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/netx"
 )
 
 // discoveryOptions configures POST /accounts/discover. Its requests (ISPDB,

@@ -10,6 +10,6 @@ labels: bug
 
 **Expected behaviour**
 
-**Environment** (silo-server version, OS, IMAP server)
+**Environment** (marshmail-server version, OS, IMAP server)
 
 **Logs** (remove secrets)

@@ -10,7 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/silopost/silo-server/internal/version"
+	"github.com/marshmail/marshmail-server/internal/version"
 )
 
 func newTestRouter(o Options) http.Handler {
@@ -38,7 +38,7 @@ func TestMeta(t *testing.T) {
 	want := map[string]any{
 		"serverVersion":      "0.3.0",
 		"apiVersion":         "1",
-		"minWebVersion":      "0.3.0", // silo-web of phase 4; phase 5 is additive
+		"minWebVersion":      "0.3.0", // marshmail-web of phase 4; phase 5 is additive
 		"authMode":           "imap",
 		"allowCustomServers": false,
 		"maxAttachmentBytes": float64(25 << 20),

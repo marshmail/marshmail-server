@@ -7,7 +7,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 // appendLimit is the largest mailbox populated over IMAP. Dovecot's Maildir
@@ -71,7 +71,7 @@ func (mb *mailbox) populateMaildir(ageOf func(i, count int) time.Duration, specs
 				}
 				raw := msg(id, reply, subject, when)
 				hdr := &tar.Header{
-					Name: fmt.Sprintf("%s%d.M%dP1.silotest:2,%s", dir, when.Unix(), id, flags),
+					Name: fmt.Sprintf("%s%d.M%dP1.marshmailtest:2,%s", dir, when.Unix(), id, flags),
 					Mode: 0o600, Size: int64(len(raw)), ModTime: when,
 					Uid: imaptest.MailUID, Gid: imaptest.MailUID, Format: tar.FormatPAX,
 				}

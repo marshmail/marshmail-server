@@ -15,14 +15,14 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 // initialSize is the mailbox of TestInitialSync: 2000 messages by default,
-// SILO_SYNC_TEST_MESSAGES overrides it (e.g. 200000 for the DoD run of
+// MARSHMAIL_SYNC_TEST_MESSAGES overrides it (e.g. 200000 for the DoD run of
 // phase 5; see TestInitialSync for the memory report).
 func initialSize() int {
-	if n, err := strconv.Atoi(os.Getenv("SILO_SYNC_TEST_MESSAGES")); err == nil && n > 0 {
+	if n, err := strconv.Atoi(os.Getenv("MARSHMAIL_SYNC_TEST_MESSAGES")); err == nil && n > 0 {
 		return n
 	}
 	return 2000
@@ -34,11 +34,11 @@ func splitSpecs(n int) []spec {
 
 // TestInitialSync syncs a generated mailbox from scratch. It samples the
 // memory of the test process every 2 s while the sync runs and logs the
-// peaks; SILO_SYNC_TEST_REPORT=<file> also writes them as JSON (with the
+// peaks; MARSHMAIL_SYNC_TEST_REPORT=<file> also writes them as JSON (with the
 // timings and the number of WARN/ERROR log records of the worker), and
-// SILO_SYNC_TEST_PPROF=<file> keeps a heap profile taken at the HeapInuse
+// MARSHMAIL_SYNC_TEST_PPROF=<file> keeps a heap profile taken at the HeapInuse
 // peak. The RSS includes the test's own IMAP client and Postgres pool:
-// an upper bound for silo-server, whose Dovecot and Postgres are elsewhere.
+// an upper bound for marshmail-server, whose Dovecot and Postgres are elsewhere.
 func TestInitialSync(t *testing.T) {
 	mb := newMailbox(t, imaptest.Full)
 	mb.create("Projekty")
@@ -54,7 +54,7 @@ func TestInitialSync(t *testing.T) {
 		}
 		rep.LogErrors, rep.LogWarnings = errs.Load(), warns.Load()
 	}
-	if path := os.Getenv("SILO_SYNC_TEST_REPORT"); path != "" {
+	if path := os.Getenv("MARSHMAIL_SYNC_TEST_REPORT"); path != "" {
 		// Written also when the test fails (a timeout keeps the peaks so far).
 		t.Cleanup(func() { fill(); rep.TestFailed = t.Failed(); writeSyncReport(t, path, rep) })
 	}
@@ -81,7 +81,7 @@ func TestInitialSync(t *testing.T) {
 	liveTimeout := max(2*time.Minute, time.Duration(n)*3*time.Millisecond)
 	doneTimeout := max(5*time.Minute, time.Duration(n)*45*time.Millisecond)
 	debug.FreeOSMemory() // measure the sync, not what populating left behind
-	mem = startMemSampler(2*time.Second, os.Getenv("SILO_SYNC_TEST_PPROF"))
+	mem = startMemSampler(2*time.Second, os.Getenv("MARSHMAIL_SYNC_TEST_PPROF"))
 	defer mem.finish()
 	t1 := time.Now()
 	a.start()

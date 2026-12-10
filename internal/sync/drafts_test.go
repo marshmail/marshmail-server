@@ -10,16 +10,16 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 // TestDraftSync checks plan 3.8 on the full and no-move (no UIDPLUS)
 // profiles: a saved draft reaches the Drafts folder (created when missing)
 // after the throttling delay as exactly one message carrying its
-// X-Silo-Draft-Id, a second save replaces it (still one copy), sync adopts
+// X-Marshmail-Draft-Id, a second save replaces it (still one copy), sync adopts
 // the copy as the local draft instead of creating a duplicate, and discarding
 // the draft removes it from the server.
 func TestDraftSync(t *testing.T) {
@@ -48,7 +48,7 @@ func testDraftSync(t *testing.T, p imaptest.Profile) {
 		return x
 	}
 	var draftID, msgIDHdr string
-	must(t, testPool.QueryRow(ctx, `SELECT d.silo_draft_id, m.message_id_hdr FROM drafts d JOIN messages m ON m.id = d.message_id WHERE d.message_id = $1`, d.ID).Scan(&draftID, &msgIDHdr))
+	must(t, testPool.QueryRow(ctx, `SELECT d.marshmail_draft_id, m.message_id_hdr FROM drafts d JOIN messages m ON m.id = d.message_id WHERE d.message_id = $1`, d.ID).Scan(&draftID, &msgIDHdr))
 
 	// serverCopies lists the copies of the draft in Drafts (not \Deleted) with their raw bytes.
 	serverCopies := func() [][]byte {
@@ -57,7 +57,7 @@ func testDraftSync(t *testing.T, p imaptest.Profile) {
 			return nil // not created yet
 		}
 		data, err := e.other.UIDSearch(&imap.SearchCriteria{
-			Header:  []imap.SearchCriteriaHeaderField{{Key: mail.HeaderSiloDraftID, Value: draftID}},
+			Header:  []imap.SearchCriteriaHeaderField{{Key: mail.HeaderMarshmailDraftID, Value: draftID}},
 			NotFlag: []imap.Flag{imap.FlagDeleted},
 		}, nil).Wait()
 		must(t, err)
@@ -158,13 +158,13 @@ func testDraftSync(t *testing.T, p imaptest.Profile) {
 			}
 			return r.Body, nil
 		}})
-	tb := "From: silo@silo.test\r\nTo: Ola <ola@firma.pl>\r\nSubject: From Thunderbird\r\nMessage-ID: <tb1@silo.test>\r\n" +
+	tb := "From: marshmail@marshmail.test\r\nTo: Ola <ola@firma.pl>\r\nSubject: From Thunderbird\r\nMessage-ID: <tb1@marshmail.test>\r\n" +
 		"Date: " + time.Now().Format(time.RFC1123Z) + "\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nWritten elsewhere.\r\n"
 	appendMsg(t, e.other, "Drafts", []byte(tb), []imap.Flag{imap.FlagDraft, imap.FlagSeen}, time.Now())
 	e.mgr.Worker(e.a.id).RequestResync("incremental")
 	var tbID int64
 	waitFor(t, 20*time.Second, "foreign draft synced", func() bool {
-		id, _, _, ok := e.a.msgByHdr("tb1@silo.test")
+		id, _, _, ok := e.a.msgByHdr("tb1@marshmail.test")
 		tbID = id
 		return ok
 	})
@@ -176,23 +176,23 @@ func testDraftSync(t *testing.T, p imaptest.Profile) {
 	if fd.Subject != "From Thunderbird" || len(fd.To) != 1 || fd.To[0].Email != "ola@firma.pl" || !strings.Contains(fd.BodyHTML, "Written elsewhere.") || fd.Version != 1 {
 		t.Fatalf("opened foreign draft: %+v", fd)
 	}
-	_, err = svc.Update(ctx, drafts.UpdateParams{UserID: e.a.userID, ID: tbID, Version: 1, Subject: "From Thunderbird, edited in Silo",
+	_, err = svc.Update(ctx, drafts.UpdateParams{UserID: e.a.userID, ID: tbID, Version: 1, Subject: "From Thunderbird, edited in Marshmail",
 		BodyHTML: fd.BodyHTML, To: fd.To})
 	must(t, err)
 	var tbDraftID string
-	must(t, testPool.QueryRow(ctx, `SELECT silo_draft_id FROM drafts WHERE message_id = $1`, tbID).Scan(&tbDraftID))
+	must(t, testPool.QueryRow(ctx, `SELECT marshmail_draft_id FROM drafts WHERE message_id = $1`, tbID).Scan(&tbDraftID))
 	draftID = tbDraftID
 	waitFor(t, 20*time.Second, "edited foreign draft replaces the original", func() bool {
 		c := serverCopies()
-		if len(c) != 1 || !bytes.Contains(c[0], []byte("edited in Silo")) {
+		if len(c) != 1 || !bytes.Contains(c[0], []byte("edited in Marshmail")) {
 			return false
 		}
 		data, err := e.other.UIDSearch(&imap.SearchCriteria{
-			Header:  []imap.SearchCriteriaHeaderField{{Key: "Message-ID", Value: "<tb1@silo.test>"}},
+			Header:  []imap.SearchCriteriaHeaderField{{Key: "Message-ID", Value: "<tb1@marshmail.test>"}},
 			NotFlag: []imap.Flag{imap.FlagDeleted},
 		}, nil).Wait()
 		must(t, err)
-		return len(data.AllUIDs()) == 1 // only Silo's copy (same Message-ID) is left
+		return len(data.AllUIDs()) == 1 // only Marshmail's copy (same Message-ID) is left
 	})
 	e.waitNoJobs(10 * time.Second)
 	e.reconcile()
@@ -205,4 +205,48 @@ func slicesHasFlag(fs []imap.Flag, f imap.Flag) bool {
 		}
 	}
 	return false
+}
+
+// TestDraftSyncLegacyHeader: a copy of a draft that Silopost (the project's
+// former name) saved with X-Silo-Draft-Id is adopted as the local draft, not
+// duplicated, and the next save replaces it with a copy under the new header.
+func TestDraftSyncLegacyHeader(t *testing.T) {
+	ctx := context.Background()
+	e := newOpsEnv(t, imaptest.Full, time.Second, spec{"INBOX", 1})
+	svc := drafts.New(drafts.Options{Pool: testPool, Blobs: e.a.deps.Blobs, SyncDelay: 200 * time.Millisecond, MaxUploadBytes: 1 << 20})
+	d, err := svc.Create(ctx, drafts.CreateParams{UserID: e.a.userID, AccountID: e.a.id, Origin: "test"})
+	must(t, err)
+	var draftID, msgIDHdr string
+	must(t, testPool.QueryRow(ctx, `SELECT d.marshmail_draft_id, m.message_id_hdr FROM drafts d JOIN messages m ON m.id = d.message_id WHERE d.message_id = $1`, d.ID).Scan(&draftID, &msgIDHdr))
+
+	copies := func(header string) int {
+		t.Helper()
+		_, err := e.other.Select("Drafts", &imap.SelectOptions{ReadOnly: true}).Wait()
+		must(t, err)
+		data, err := e.other.UIDSearch(&imap.SearchCriteria{
+			Header:  []imap.SearchCriteriaHeaderField{{Key: header, Value: draftID}},
+			NotFlag: []imap.Flag{imap.FlagDeleted},
+		}, nil).Wait()
+		must(t, err)
+		return len(data.AllUIDs())
+	}
+	legacy := "From: marshmail@marshmail.test\r\nSubject: Saved by Silopost\r\nMessage-ID: <" + msgIDHdr + ">\r\n" +
+		mail.HeaderLegacyDraftID + ": " + draftID + "\r\nDate: " + time.Now().Format(time.RFC1123Z) +
+		"\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nOld copy.\r\n"
+	appendMsg(t, e.other, "Drafts", []byte(legacy), []imap.Flag{imap.FlagDraft, imap.FlagSeen}, time.Now())
+	e.mgr.Worker(e.a.id).RequestResync("incremental")
+	waitFor(t, 20*time.Second, "legacy copy adopted as the local draft", func() bool {
+		return e.a.int(`SELECT count(*) FROM message_locations l JOIN mailbox_folders f ON f.id = l.folder_id
+		                WHERE l.message_id = $1 AND f.role = 'drafts'`, d.ID) == 1
+	})
+	if n := e.a.int(`SELECT count(*) FROM messages WHERE account_id = $1 AND message_id_hdr = $2`, e.a.id, msgIDHdr); n != 1 {
+		t.Errorf("messages with the draft's Message-ID = %d, want 1", n)
+	}
+
+	_, err = svc.Update(ctx, drafts.UpdateParams{UserID: e.a.userID, ID: d.ID, Version: 1, Subject: "Saved by Marshmail",
+		BodyHTML: "<p>New copy</p>", Origin: "test"})
+	must(t, err)
+	waitFor(t, 20*time.Second, "legacy copy replaced", func() bool {
+		return copies(mail.HeaderMarshmailDraftID) == 1 && copies(mail.HeaderLegacyDraftID) == 0
+	})
 }

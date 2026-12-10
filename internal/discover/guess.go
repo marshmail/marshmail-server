@@ -185,7 +185,7 @@ func smtpStartTLS(conn net.Conn, br *bufio.Reader) error {
 	if code, err := smtpReply(br); err != nil || code != 220 {
 		return fmt.Errorf("no SMTP greeting (%d, %v)", code, err)
 	}
-	if _, err := conn.Write([]byte("EHLO silo.invalid\r\n")); err != nil {
+	if _, err := conn.Write([]byte("EHLO marshmail.invalid\r\n")); err != nil {
 		return err
 	}
 	if code, err := smtpReply(br); err != nil || code != 250 {

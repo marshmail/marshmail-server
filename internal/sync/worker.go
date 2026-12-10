@@ -10,8 +10,8 @@ import (
 	stdsync "sync"
 	"time"
 
-	"github.com/silopost/silo-server/internal/imapx"
-	"github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/imapx"
+	"github.com/marshmail/marshmail-server/internal/mail"
 )
 
 // AccountWorker is the supervisor of one account (plan 3.5.1-3.5.2). Run it
@@ -23,7 +23,7 @@ type AccountWorker struct {
 	log *slog.Logger
 
 	// slots limits concurrent start-ups and backfill batches across accounts
-	// (SILO_SYNC_INITIAL_CONCURRENCY); shared by the Manager.
+	// (MARSHMAIL_SYNC_INITIAL_CONCURRENCY); shared by the Manager.
 	slots chan struct{}
 
 	kick      chan struct{} // pending work was added

@@ -8,7 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/ops"
 )
 
 // Label of an account (plan 5.5). System labels have their key as id.
@@ -17,7 +17,7 @@ type Label struct {
 	AccountID        string   `json:"accountId" example:"acc_1"`
 	Name             string   `json:"name"`
 	Type             string   `json:"type" enum:"system,folder,user"`
-	KeywordState     *string  `json:"keywordState" enum:"mirrored,local_only,partial" doc:"User labels only: mirrored when the label is an IMAP keyword on the server, local_only when the server keeps no keywords (or rejected them), partial when it is a keyword except in the folders of localOnlyFolders (the 26 keywords of a Dovecot maildir folder are taken): there it lives only in Silo."`
+	KeywordState     *string  `json:"keywordState" enum:"mirrored,local_only,partial" doc:"User labels only: mirrored when the label is an IMAP keyword on the server, local_only when the server keeps no keywords (or rejected them), partial when it is a keyword except in the folders of localOnlyFolders (the 26 keywords of a Dovecot maildir folder are taken): there it lives only in Marshmail."`
 	LocalOnlyFolders []string `json:"localOnlyFolders,omitempty" doc:"User labels in state partial: the f_ ids of the folders where the label is not written as a keyword."`
 	ColorBG          *string  `json:"colorBg"`
 	ColorText        *string  `json:"colorText"`
@@ -76,7 +76,7 @@ type CreateLabelBody struct {
 }
 
 type createLabelInput struct {
-	Client string `header:"X-Silo-Client"`
+	Client string `header:"X-Marshmail-Client"`
 	Body   CreateLabelBody
 }
 
@@ -104,13 +104,13 @@ func (NullableLabelID) Schema(huma.Registry) *huma.Schema {
 }
 
 type labelIDInput struct {
-	Client    string `header:"X-Silo-Client"`
+	Client    string `header:"X-Marshmail-Client"`
 	ID        string `path:"id"`
 	AccountID string `query:"accountId" doc:"Needed for system label keys; the active account when omitted."`
 }
 
 type updateLabelInput struct {
-	Client    string `header:"X-Silo-Client"`
+	Client    string `header:"X-Marshmail-Client"`
 	ID        string `path:"id"`
 	AccountID string `query:"accountId" doc:"Needed for system label keys; the active account when omitted."`
 	Body      UpdateLabelBody

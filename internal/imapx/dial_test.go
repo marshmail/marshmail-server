@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/imapx"
-	"github.com/silopost/silo-server/internal/netx"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/imapx"
+	"github.com/marshmail/marshmail-server/internal/netx"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 func hostPort(t *testing.T, addr string) (string, int) {

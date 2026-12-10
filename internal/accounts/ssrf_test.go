@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/silopost/silo-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/config"
 )
 
 type fakeResolver map[string][]string
@@ -112,8 +112,8 @@ func TestTestRefusesRebindingHost(t *testing.T) {
 	res := &rebinder{n: 2} // one check per protocol
 	s := New(Options{Resolver: res, Config: config.Config{
 		AllowCustomServers: true, AllowInsecureTransport: true,
-		DefaultIMAPHost: "mail.silo.test", DefaultIMAPPort: 993, DefaultIMAPTLS: "implicit",
-		DefaultSMTPHost: "mail.silo.test", DefaultSMTPPort: 587, DefaultSMTPTLS: "starttls",
+		DefaultIMAPHost: "mail.marshmail.test", DefaultIMAPPort: 993, DefaultIMAPTLS: "implicit",
+		DefaultSMTPHost: "mail.marshmail.test", DefaultSMTPPort: 587, DefaultSMTPTLS: "starttls",
 	}})
 	r, err := s.Test(context.Background(), Connection{Email: "a@rebind.example.com", Password: "x",
 		IMAPHost: "rebind.example.com", IMAPPort: port, IMAPTLS: "none",

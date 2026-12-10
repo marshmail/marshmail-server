@@ -13,7 +13,7 @@ type Contact struct {
 // SuggestContacts returns up to limit contacts of the user whose address or
 // name (or a word of the name) starts with q, case-insensitive: the most
 // written to first, then the most recent (plan 5.1). Contacts are fed by
-// ingest (From of received, To/Cc of sent messages) and by sends from Silo.
+// ingest (From of received, To/Cc of sent messages) and by sends from Marshmail.
 // It backs /contacts/autocomplete and the contact suggestions of the search
 // box.
 func SuggestContacts(ctx context.Context, db DB, userID int64, q string, limit int) ([]Contact, error) {

@@ -10,7 +10,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/events"
+	"github.com/marshmail/marshmail-server/internal/events"
 )
 
 type eventsInput struct {
@@ -45,7 +45,7 @@ var eventStreamDoc = map[string]*huma.Response{"200": {
 		"({updatedAt}: reload GET /settings), account.status, account.sync_progress, account.error, resync, session.expired " +
 		"(the session was signed out, revoked, expired or its user disabled: the stream ends; sign in again), stream.limit " +
 		"({retryAfter}: too many open streams of the user, the stream ends; fall back to /events/poll). Events caused by a request that carried " +
-		"X-Silo-Client have origin set to that id.",
+		"X-Marshmail-Client have origin set to that id.",
 	Content: map[string]*huma.MediaType{"text/event-stream": {Schema: &huma.Schema{Type: huma.TypeString}}},
 }}
 

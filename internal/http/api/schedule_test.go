@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/http/api"
 )
 
 func TestScheduledThreads(t *testing.T) {

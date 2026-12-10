@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/testutil/smtptest"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/testutil/smtptest"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // TestScheduledSend checks plan 3.9 step 3 and the Faza 4 DoD with short

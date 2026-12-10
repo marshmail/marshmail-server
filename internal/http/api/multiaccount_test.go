@@ -10,17 +10,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/testutil/smtptest"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/testutil/smtptest"
 )
 
 // TestMultipleAccounts is the first DoD item of phase 5 for one user: two
 // accounts on two Dovecots (each with its own SMTP server), the active
 // account (PATCH /settings), counts of both, the From choice of a draft
 // (PUT /drafts/{id} accountId), sending from the right account, label.counts
-// of both, removing the active account and SILO_MAX_ACCOUNTS_PER_USER.
+// of both, removing the active account and MARSHMAIL_MAX_ACCOUNTS_PER_USER.
 func TestMultipleAccounts(t *testing.T) {
 	s := newFullStack(t, func(c *config.Config) { c.MaxAccountsPerUser = 2 })
 	addrA := net.JoinHostPort(s.cfg.DefaultIMAPHost, strconv.Itoa(s.cfg.DefaultIMAPPort))
@@ -33,7 +33,7 @@ func TestMultipleAccounts(t *testing.T) {
 	// Different mailboxes: 3 messages on A, 2 on B.
 	ca := imapUser(t, addrA, imaptest.User, imaptest.Pass)
 	for i := range 3 {
-		appendMsg(t, ca, "INBOX", "a"+strconv.Itoa(i)+"@a.test", "Ala <ala@a.test>", "silo@silo.test", "Konto A "+strconv.Itoa(i))
+		appendMsg(t, ca, "INBOX", "a"+strconv.Itoa(i)+"@a.test", "Ala <ala@a.test>", "marshmail@marshmail.test", "Konto A "+strconv.Itoa(i))
 	}
 	cb := imapUser(t, addrB, imaptest.User2, imaptest.Pass2)
 	for i := range 2 {
@@ -65,7 +65,7 @@ func TestMultipleAccounts(t *testing.T) {
 	t.Run("account limit", func(t *testing.T) {
 		r := do("POST", "/accounts", accountB("drei@b.test", imaptest.User, imaptest.Pass))
 		if r.Code != http.StatusConflict || r.code() != api.CodeAccountLimit {
-			t.Errorf("third account with SILO_MAX_ACCOUNTS_PER_USER=2: %d %s", r.Code, r.Body)
+			t.Errorf("third account with MARSHMAIL_MAX_ACCOUNTS_PER_USER=2: %d %s", r.Code, r.Body)
 		}
 	})
 

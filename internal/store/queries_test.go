@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/silopost/silo-server/migrations"
+	"github.com/marshmail/marshmail-server/migrations"
 )
 
 var (

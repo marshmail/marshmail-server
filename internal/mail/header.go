@@ -3,6 +3,7 @@ package mail
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -24,19 +25,19 @@ type Address struct {
 
 // ParsedHeader is the result of ParseHeader.
 type ParsedHeader struct {
-	MessageID       string // without <>; synthetic ("...@silo.invalid") when absent
-	SyntheticID     bool
-	InReplyTo       string   // first id of In-Reply-To, if any
-	Refs            []string // threading parents: References then In-Reply-To, filtered, last 50
-	From            Address
-	To, Cc, ReplyTo []Address
-	Date            *time.Time
-	Subject         string
-	ListID          string
-	ListUnsubscribe string
-	ContentType     string
-	SiloDraftID     string // X-Silo-Draft-Id: a draft saved by Silo (plan 3.8)
-	ParseError      string // non-empty when something was unreadable; the rest is best effort
+	MessageID        string // without <>; synthetic ("...@silo.invalid") when absent
+	SyntheticID      bool
+	InReplyTo        string   // first id of In-Reply-To, if any
+	Refs             []string // threading parents: References then In-Reply-To, filtered, last 50
+	From             Address
+	To, Cc, ReplyTo  []Address
+	Date             *time.Time
+	Subject          string
+	ListID           string
+	ListUnsubscribe  string
+	ContentType      string
+	MarshmailDraftID string // X-Marshmail-Draft-Id: a draft saved by Marshmail (plan 3.8)
+	ParseError       string // non-empty when something was unreadable; the rest is best effort
 }
 
 var angleID = regexp.MustCompile(`<([^<>\s]+)>`)
@@ -89,7 +90,8 @@ func ParseHeader(raw []byte, size int64) *ParsedHeader {
 	p.ListID = get("List-Id")
 	p.ListUnsubscribe = get("List-Unsubscribe")
 	p.ContentType = strings.ToLower(get("Content-Type"))
-	p.SiloDraftID = get(HeaderSiloDraftID)
+	// Drafts saved before the rename from Silopost carry the legacy header.
+	p.MarshmailDraftID = cmp.Or(get(HeaderMarshmailDraftID), get(HeaderLegacyDraftID))
 
 	if ids := msgIDs(get("Message-ID")); len(ids) > 0 {
 		p.MessageID = ids[0]
@@ -97,6 +99,8 @@ func ParseHeader(raw []byte, size int64) *ParsedHeader {
 		p.SyntheticID = true
 		date := get("Date")
 		sum := sha256.Sum256([]byte(get("From") + "\x00" + date + "\x00" + get("Subject") + "\x00" + fmt.Sprint(size)))
+		// The domain keeps the former name Silopost: synthetic ids are the identity
+		// of messages already ingested and exported, and must not change.
 		p.MessageID = hex.EncodeToString(sum[:]) + "@silo.invalid"
 	}
 	irt := msgIDs(get("In-Reply-To"))

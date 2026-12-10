@@ -1,7 +1,7 @@
 // Package events publishes the rows of the events table to SSE clients
 // (plan 3.14, 5.4).
 //
-// Delivery: every statement that inserts events fires NOTIFY silo_events from
+// Delivery: every statement that inserts events fires NOTIFY marshmail_events from
 // a trigger, which Postgres delivers only when the transaction commits. The
 // Hub listens, reads the new rows and pushes them to the connected clients of
 // each user; a slow poll covers a lost notification. Sequence numbers are
@@ -27,7 +27,7 @@ import (
 )
 
 // Channel is the NOTIFY channel fired by the trigger on events inserts.
-const Channel = "silo_events"
+const Channel = "marshmail_events"
 
 // Defaults.
 const (
@@ -216,7 +216,7 @@ func (h *Hub) pruneNow(ctx context.Context) {
 	}
 }
 
-// listen keeps a dedicated connection with LISTEN silo_events.
+// listen keeps a dedicated connection with LISTEN marshmail_events.
 func (h *Hub) listen(ctx context.Context, wake chan<- struct{}) {
 	for ctx.Err() == nil {
 		if err := h.listenOnce(ctx, wake); err != nil && ctx.Err() == nil {

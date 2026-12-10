@@ -10,8 +10,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
 )
 
 // Error codes of PATCH /settings.
@@ -30,7 +30,7 @@ var (
 	// Languages are the UI languages the clients ship (BCP 47 codes); keep the
 	// enum of Settings.language in step.
 	Languages = []string{"en", "pl"}
-	// Themes are the colour themes of silo-web; keep the enum of Settings.theme in
+	// Themes are the colour themes of marshmail-web; keep the enum of Settings.theme in
 	// step.
 	Themes = []string{"default", "dark", "soft-gray", "blue", "lavender", "rose", "mint", "seafoam"}
 )
@@ -116,13 +116,13 @@ type SettingsPatch struct {
 	DesktopNotifications     *bool      `json:"desktopNotifications,omitempty"`
 	Language                 *string    `json:"language,omitempty" example:"pl" doc:"UI language: en or pl; else 422 invalid_setting."`
 	TrustedImageSenders      []string   `json:"trustedImageSenders,omitempty" doc:"Replaces the whole list. Addresses are trimmed and lowercased; empty, invalid and duplicate ones are dropped. More than 1000: 422 invalid_setting."`
-	Theme                    *string    `json:"theme,omitempty" example:"dark" doc:"Colour theme of silo-web: default, dark, soft-gray, blue, lavender, rose, mint or seafoam; else 422 invalid_setting."`
+	Theme                    *string    `json:"theme,omitempty" example:"dark" doc:"Colour theme of marshmail-web: default, dark, soft-gray, blue, lavender, rose, mint or seafoam; else 422 invalid_setting."`
 }
 
 type settingsOutput struct{ Body Settings }
 
 type patchSettingsInput struct {
-	Client string `header:"X-Silo-Client" doc:"Client id, echoed as origin in settings.updated."`
+	Client string `header:"X-Marshmail-Client" doc:"Client id, echoed as origin in settings.updated."`
 	Body   SettingsPatch
 }
 

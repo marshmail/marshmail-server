@@ -19,7 +19,7 @@ SELECT * FROM users ORDER BY id;
 SELECT * FROM users WHERE id = $1 FOR UPDATE;
 
 -- name: SetUserPassword :exec
--- Silo password of mode local (also stamps the change).
+-- Marshmail password of mode local (also stamps the change).
 UPDATE users SET password_hash = $2, password_changed_at = now() WHERE id = $1;
 
 -- name: UpdateUserAdmin :one

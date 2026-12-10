@@ -1,5 +1,5 @@
 // Package api defines the public REST API (huma operations mounted under /api/v1).
-// The OpenAPI document is generated from these definitions; see cmd/silo-openapi.
+// The OpenAPI document is generated from these definitions; see cmd/marshmail-openapi.
 package api
 
 import (
@@ -11,17 +11,17 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/silopost/silo-server/internal/accounts"
-	"github.com/silopost/silo-server/internal/admin"
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/events"
-	"github.com/silopost/silo-server/internal/filters"
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/oauth"
-	"github.com/silopost/silo-server/internal/ops"
-	"github.com/silopost/silo-server/internal/push"
-	silosync "github.com/silopost/silo-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/accounts"
+	"github.com/marshmail/marshmail-server/internal/admin"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/events"
+	"github.com/marshmail/marshmail-server/internal/filters"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/oauth"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/push"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
 )
 
 // Prefix is the URL prefix of the API on the root router.
@@ -30,10 +30,10 @@ const Prefix = "/api/v1"
 // Version is the major version of the API, reported by GET /meta.
 const Version = "1"
 
-// MinWebVersion is the oldest silo-web release compatible with this server
+// MinWebVersion is the oldest marshmail-web release compatible with this server
 // (GET /meta). A release that breaks the API contract for older web clients
 // (removes or changes an endpoint, field, error code or event they use)
-// raises it to the first silo-web release that handles the change; additive
+// raises it to the first marshmail-web release that handles the change; additive
 // changes leave it. It is a compatibility decision of the source, not build
 // metadata, so it is a constant and not set with -ldflags like
 // version.Version. 0.3.0: the web release of phase 4 (server 0.4.0: snooze,
@@ -46,16 +46,16 @@ type Options struct {
 	ServerVersion      string
 	AuthMode           string
 	AllowCustomServers bool
-	// MaxAttachmentBytes is SILO_MAX_ATTACHMENT_BYTES (GET /meta); when 0, the
+	// MaxAttachmentBytes is MARSHMAIL_MAX_ATTACHMENT_BYTES (GET /meta); when 0, the
 	// limit of Drafts.
 	MaxAttachmentBytes int64
 
 	// Auth and Accounts back the session and account endpoints. They may be nil
-	// when only the OpenAPI document is needed (cmd/silo-openapi).
+	// when only the OpenAPI document is needed (cmd/marshmail-openapi).
 	Auth     *auth.Service
 	Accounts *accounts.Service
 	// Sync backs sync-status, resync and folders.
-	Sync *silosync.Service
+	Sync *marshmailsync.Service
 	// Ops backs the thread and message modify endpoints.
 	Ops *ops.Service
 	// View backs the thread list, thread detail and message content endpoints.
@@ -77,7 +77,7 @@ type Options struct {
 	Discovery DiscoveryOptions
 	// SSEHeartbeat is the interval of the ": ping" comment on /events (25 s when 0).
 	SSEHeartbeat time.Duration
-	// PublicURL (SILO_PUBLIC_URL) is the origin browsers use; it feeds the Origin
+	// PublicURL (MARSHMAIL_PUBLIC_URL) is the origin browsers use; it feeds the Origin
 	// check and decides the Secure flag of the session cookie (https only).
 	PublicURL string
 	Logger    *slog.Logger
@@ -89,7 +89,7 @@ type Options struct {
 type deps struct {
 	auth         *auth.Service
 	accts        *accounts.Service
-	sync         *silosync.Service
+	sync         *marshmailsync.Service
 	ops          *ops.Service
 	view         *mailview.View
 	drafts       *drafts.Service
@@ -125,8 +125,8 @@ func newDeps(o Options) *deps {
 func Mount(root chi.Router, o Options) huma.API {
 	var a huma.API
 	root.Route(Prefix, func(r chi.Router) {
-		cfg := huma.DefaultConfig("SiloPost API", Version)
-		cfg.Info.Description = "REST API of silo-server, the SiloPost backend."
+		cfg := huma.DefaultConfig("Marshmail API", Version)
+		cfg.Info.Description = "REST API of marshmail-server, the Marshmail backend."
 		cfg.Servers = []*huma.Server{{URL: Prefix}}
 		// Keep responses exactly as the contract defines them: no "$schema"
 		// property, no generated schema or docs routes (the docs page loads

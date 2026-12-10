@@ -12,10 +12,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/store"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
 )
 
 // explainSQL is sqlcgen's ListThreadsByLabel (internal/store/queries/threads.sql)
@@ -37,16 +37,16 @@ LIMIT $5`
 // TestInboxListBenchmark is the DoD benchmark of phase 2 (plan 4.7): the inbox
 // list over 100k threads / 300k messages must stay under 50 ms at p95 for any
 // page depth, with the plan "Index Scan using thread_labels_list". It loads
-// the tables directly (no IMAP) and is skipped unless SILO_BENCH_INBOX=true
-// (nightly workflow); SILO_BENCH_THREADS overrides the size.
+// the tables directly (no IMAP) and is skipped unless MARSHMAIL_BENCH_INBOX=true
+// (nightly workflow); MARSHMAIL_BENCH_THREADS overrides the size.
 func TestInboxListBenchmark(t *testing.T) {
-	if os.Getenv("SILO_BENCH_INBOX") != "true" {
-		t.Skip("set SILO_BENCH_INBOX=true to run the 100k-thread benchmark")
+	if os.Getenv("MARSHMAIL_BENCH_INBOX") != "true" {
+		t.Skip("set MARSHMAIL_BENCH_INBOX=true to run the 100k-thread benchmark")
 	}
 	threads := 100_000
-	if v := os.Getenv("SILO_BENCH_THREADS"); v != "" {
+	if v := os.Getenv("MARSHMAIL_BENCH_THREADS"); v != "" {
 		if _, err := fmt.Sscan(v, &threads); err != nil {
-			t.Fatalf("SILO_BENCH_THREADS: %v", err)
+			t.Fatalf("MARSHMAIL_BENCH_THREADS: %v", err)
 		}
 	}
 	ctx := context.Background()
@@ -67,9 +67,9 @@ func TestInboxListBenchmark(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	must(pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('bench@silo.test') RETURNING id`).Scan(&uid))
+	must(pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('bench@marshmail.test') RETURNING id`).Scan(&uid))
 	must(pool.QueryRow(ctx, `INSERT INTO accounts (user_id, email, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, username, secret_enc)
-VALUES ($1, 'bench@silo.test', 'h', 1, 'none', 'h', 1, 'none', 'u', '\x00') RETURNING id`, uid).Scan(&acc))
+VALUES ($1, 'bench@marshmail.test', 'h', 1, 'none', 'h', 1, 'none', 'u', '\x00') RETURNING id`, uid).Scan(&acc))
 	must(pool.QueryRow(ctx, `INSERT INTO labels (user_id, account_id, name, type, system_key) VALUES ($1, $2, 'Inbox', 'system', 'INBOX') RETURNING id`, uid, acc).Scan(&inbox))
 	must(pool.QueryRow(ctx, `INSERT INTO labels (user_id, account_id, name, type, system_key) VALUES ($1, $2, 'Archive', 'system', 'ARCHIVE') RETURNING id`, uid, acc).Scan(&archive))
 

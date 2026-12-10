@@ -12,14 +12,14 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/silopost/silo-server/internal/accounts"
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/discover"
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/netx"
-	"github.com/silopost/silo-server/internal/ratelimit"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/accounts"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/discover"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/netx"
+	"github.com/marshmail/marshmail-server/internal/ratelimit"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 // discoverDNS knows no host and no SRV record. With private set, every name
@@ -106,7 +106,7 @@ func TestDiscoverAccount(t *testing.T) {
 		})
 		return r
 	}
-	u := newUserSession(t, e, "discover@silo.test")
+	u := newUserSession(t, e, "discover@marshmail.test")
 	post := func(h http.Handler, l login, path string, body any) resp {
 		return serve(h, req{method: "POST", path: path, body: body, cookie: l.cookie, csrf: l.csrf})
 	}
@@ -121,7 +121,7 @@ func TestDiscoverAccount(t *testing.T) {
 
 	t.Run("default servers only", func(t *testing.T) {
 		h := mount(false, ratelimit.Limit{})
-		r := post(h, u, "/accounts/discover", map[string]string{"email": imaptest.User + "@Silo.Test"})
+		r := post(h, u, "/accounts/discover", map[string]string{"email": imaptest.User + "@Marshmail.Test"})
 		if r.Code != http.StatusOK {
 			t.Fatalf("status %d: %s", r.Code, r.Body)
 		}
@@ -129,7 +129,7 @@ func TestDiscoverAccount(t *testing.T) {
 		r.json(&d)
 		if d.Source == nil || *d.Source != "default" || d.IMAP == nil || d.IMAP.Host != e.cfg.DefaultIMAPHost || d.IMAP.Port != e.cfg.DefaultIMAPPort ||
 			d.SMTP == nil || d.SMTP.Port != e.cfg.DefaultSMTPPort || d.Username != imaptest.User || d.LoginFormat != "localpart" ||
-			d.Email != imaptest.User+"@silo.test" || d.Provider != "generic" || len(d.Sources) != 1 {
+			d.Email != imaptest.User+"@marshmail.test" || d.Provider != "generic" || len(d.Sources) != 1 {
 			t.Fatalf("discovery %s", r.Body)
 		}
 		if n := hits.Load(); n != 0 {
@@ -197,16 +197,16 @@ func TestDiscoverAccount(t *testing.T) {
 	t.Run("rate limit per user", func(t *testing.T) {
 		h := mount(false, ratelimit.Limit{Burst: 2, Every: time.Minute})
 		for i := range 2 {
-			if r := post(h, u, "/accounts/discover", map[string]string{"email": "jan@silo.test"}); r.Code != http.StatusOK {
+			if r := post(h, u, "/accounts/discover", map[string]string{"email": "jan@marshmail.test"}); r.Code != http.StatusOK {
 				t.Fatalf("call %d: %d %s", i, r.Code, r.Body)
 			}
 		}
-		r := post(h, u, "/accounts/discover", map[string]string{"email": "jan@silo.test"})
+		r := post(h, u, "/accounts/discover", map[string]string{"email": "jan@marshmail.test"})
 		if r.Code != http.StatusTooManyRequests || r.code() != api.CodeRateLimited || r.Header().Get("Retry-After") == "" {
 			t.Fatalf("third call: %d %s", r.Code, r.Body)
 		}
-		other := newUserSession(t, e, "discover-other@silo.test")
-		if r := post(h, other, "/accounts/discover", map[string]string{"email": "jan@silo.test"}); r.Code != http.StatusOK {
+		other := newUserSession(t, e, "discover-other@marshmail.test")
+		if r := post(h, other, "/accounts/discover", map[string]string{"email": "jan@marshmail.test"}); r.Code != http.StatusOK {
 			t.Fatalf("another user: %d %s", r.Code, r.Body)
 		}
 	})

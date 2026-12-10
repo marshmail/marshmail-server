@@ -8,15 +8,15 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/testutil/smtptest"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/testutil/smtptest"
 )
 
 // TestSendSync checks plan 3.9 step 5 against Dovecot (the SMTP server is
 // in-process): with sent_append the reply is in Sent exactly once, its draft
-// copy is gone from Drafts, the original has \Answered and Silo holds one
+// copy is gone from Drafts, the original has \Answered and Marshmail holds one
 // message; without sent_append a copy saved in Sent by the server itself is
 // attached to the sent message instead of becoming a duplicate.
 func TestSendSync(t *testing.T) {
@@ -53,7 +53,7 @@ func TestSendSync(t *testing.T) {
 			t.Fatal("not sent")
 		}
 	}
-	silo := func(hdr string) int {
+	marshmail := func(hdr string) int {
 		return e.a.int(`SELECT count(*) FROM messages WHERE account_id = $1 AND message_id_hdr = $2`, e.a.id, hdr)
 	}
 	inSent := func(msgID int64) bool {
@@ -61,21 +61,21 @@ func TestSendSync(t *testing.T) {
 		                WHERE l.message_id = $1 AND f.role = 'sent'`, msgID) == 1
 	}
 
-	// ---- sent_append: Silo saves the copy in Sent
-	origID, _ := e.thread("m1@silo.test")
+	// ---- sent_append: Marshmail saves the copy in Sent
+	origID, _ := e.thread("m1@marshmail.test")
 	id, hdr := compose(origID, "jan@firma.pl")
 	waitFor(t, 20*time.Second, "draft copy in Drafts", func() bool { return slices.Equal(e.serverFolders(hdr), []string{"Drafts"}) })
 	e.waitNoJobs(10 * time.Second)
 	send(id)
 	waitFor(t, 20*time.Second, "one copy in Sent, none in Drafts", func() bool { return slices.Equal(e.serverFolders(hdr), []string{"Sent"}) })
 	waitFor(t, 20*time.Second, "\\Answered on the original", func() bool {
-		return slices.ContainsFunc(e.serverFlags("m1@silo.test"), func(f string) bool { return f == string(imap.FlagAnswered) })
+		return slices.ContainsFunc(e.serverFlags("m1@marshmail.test"), func(f string) bool { return f == string(imap.FlagAnswered) })
 	})
 	e.waitNoJobs(10 * time.Second)
 	e.mgr.Worker(e.a.id).RequestResync("incremental")
 	waitFor(t, 20*time.Second, "sent message located in Sent", func() bool { return inSent(id) })
 	time.Sleep(time.Second)
-	if n := silo(hdr); n != 1 {
+	if n := marshmail(hdr); n != 1 {
 		t.Errorf("messages with the reply's Message-ID = %d, want 1", n)
 	}
 	if l := e.a.labelsOf(id); !l["SENT"] || l["DRAFT"] || l["SCHEDULED"] {
@@ -100,7 +100,7 @@ func TestSendSync(t *testing.T) {
 	waitFor(t, 20*time.Second, "server copy attached to the sent message", func() bool { return inSent(id2) })
 	e.waitNoJobs(10 * time.Second)
 	time.Sleep(time.Second)
-	if n := silo(hdr2); n != 1 {
+	if n := marshmail(hdr2); n != 1 {
 		t.Errorf("messages with the second Message-ID = %d, want 1", n)
 	}
 	if l := e.a.labelsOf(id2); !l["SENT"] || len(l) != 1 {

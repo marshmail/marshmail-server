@@ -3,7 +3,7 @@ package sync
 import (
 	"context"
 
-	"github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mail"
 )
 
 // Progress is the initial sync progress of an account (account.sync_progress,

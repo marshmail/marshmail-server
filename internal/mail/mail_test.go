@@ -14,9 +14,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	silomail "github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/store"
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
+	marshmail "github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
 )
 
 // One Postgres container is shared by all tests of the package; every test
@@ -77,15 +77,15 @@ func newEnv(t *testing.T) *env {
 		t.Skip("integration test skipped with -short")
 	}
 	if testPool == nil {
-		if os.Getenv("SILO_REQUIRE_DOCKER") == "true" {
+		if os.Getenv("MARSHMAIL_REQUIRE_DOCKER") == "true" {
 			t.Fatalf("postgres container unavailable: %v", dockerError)
 		}
 		t.Skipf("docker unavailable: %v", dockerError)
 	}
 	n := envSeq.Add(1)
 	e := &env{t: t, ctx: context.Background(), pool: testPool, folders: map[string]int64{}, nextUID: map[string]uint32{},
-		email: "dev@silo.test"}
-	must(t, e.pool.QueryRow(e.ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, fmt.Sprintf("user%d@silo.test", n)).Scan(&e.userID))
+		email: "dev@marshmail.test"}
+	must(t, e.pool.QueryRow(e.ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, fmt.Sprintf("user%d@marshmail.test", n)).Scan(&e.userID))
 	must(t, e.pool.QueryRow(e.ctx, `
 INSERT INTO accounts (user_id, email, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, username, secret_enc)
 VALUES ($1, $2, 'imap.test', 993, 'implicit', 'smtp.test', 465, 'implicit', $3, '\x00') RETURNING id`,
@@ -97,7 +97,7 @@ INSERT INTO mailbox_folders (account_id, user_id, name, name_raw, role, uidvalid
 			e.accountID, e.userID, f.name, f.role).Scan(&id))
 		e.folders[f.name] = id
 	}
-	must(t, e.tx(func(tx pgx.Tx) error { return silomail.EnsureSystemLabels(e.ctx, tx, e.accountID) }))
+	must(t, e.tx(func(tx pgx.Tx) error { return marshmail.EnsureSystemLabels(e.ctx, tx, e.accountID) }))
 	return e
 }
 
@@ -128,19 +128,19 @@ func (e *env) uid(folder string) uint32 {
 }
 
 // ingest ingests messages into a folder in one transaction.
-func (e *env) ingest(folder string, msgs ...silomail.FetchedMessage) *silomail.IngestResult {
+func (e *env) ingest(folder string, msgs ...marshmail.FetchedMessage) *marshmail.IngestResult {
 	e.t.Helper()
-	var res *silomail.IngestResult
+	var res *marshmail.IngestResult
 	must(e.t, e.tx(func(tx pgx.Tx) error {
 		var err error
-		res, err = silomail.IngestBatch(e.ctx, tx, e.accountID, e.folders[folder], msgs)
+		res, err = marshmail.IngestBatch(e.ctx, tx, e.accountID, e.folders[folder], msgs)
 		return err
 	}))
 	return res
 }
 
 // fetched builds the FETCH data of a raw message.
-func (e *env) fetched(folder string, raw []byte, flags ...string) silomail.FetchedMessage {
+func (e *env) fetched(folder string, raw []byte, flags ...string) marshmail.FetchedMessage {
 	hdr := raw
 	body := []byte(nil)
 	if i := bytes.Index(raw, []byte("\r\n\r\n")); i >= 0 {
@@ -155,7 +155,7 @@ func (e *env) fetched(folder string, raw []byte, flags ...string) silomail.Fetch
 	if len(body) > 300 {
 		body = body[:300]
 	}
-	return silomail.FetchedMessage{
+	return marshmail.FetchedMessage{
 		UID: e.uid(folder), Flags: flags, InternalDate: date, Size: int64(len(raw)),
 		Header: hdr, TextSnippet: body,
 	}
@@ -199,7 +199,7 @@ func (e *env) names(query string, args ...any) []string {
 // reconcile fails the test if Reconcile reports anything.
 func (e *env) reconcileClean() {
 	e.t.Helper()
-	ds, err := silomail.Reconcile(e.ctx, e.pool, e.accountID)
+	ds, err := marshmail.Reconcile(e.ctx, e.pool, e.accountID)
 	must(e.t, err)
 	for _, d := range ds {
 		e.t.Errorf("reconcile: %s", d)

@@ -11,26 +11,26 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/search"
-	"github.com/silopost/silo-server/internal/store"
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/search"
+	"github.com/marshmail/marshmail-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
 )
 
 // TestSearchBenchmark is the DoD benchmark of phase 4 (plan 3.12): a search
 // over 1M messages answers in p95 < 500 ms for one word and for from:. It
 // loads synthetic rows directly (search_tsv from to_tsvector over ASCII
 // words, which gives the lexemes of the application tokenizer) and is
-// skipped unless SILO_BENCH_SEARCH=true; SILO_BENCH_MESSAGES overrides the
+// skipped unless MARSHMAIL_BENCH_SEARCH=true; MARSHMAIL_BENCH_MESSAGES overrides the
 // size (1,000,000).
 func TestSearchBenchmark(t *testing.T) {
-	if os.Getenv("SILO_BENCH_SEARCH") != "true" {
-		t.Skip("set SILO_BENCH_SEARCH=true to run the 1M-message search benchmark")
+	if os.Getenv("MARSHMAIL_BENCH_SEARCH") != "true" {
+		t.Skip("set MARSHMAIL_BENCH_SEARCH=true to run the 1M-message search benchmark")
 	}
 	msgs := 1_000_000
-	if v := os.Getenv("SILO_BENCH_MESSAGES"); v != "" {
+	if v := os.Getenv("MARSHMAIL_BENCH_MESSAGES"); v != "" {
 		if _, err := fmt.Sscan(v, &msgs); err != nil {
-			t.Fatalf("SILO_BENCH_MESSAGES: %v", err)
+			t.Fatalf("MARSHMAIL_BENCH_MESSAGES: %v", err)
 		}
 	}
 	threads := msgs / 3
@@ -51,9 +51,9 @@ func TestSearchBenchmark(t *testing.T) {
 		}
 	}
 	var uid, acc, inbox int64
-	must(pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('bench@silo.test') RETURNING id`).Scan(&uid))
+	must(pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('bench@marshmail.test') RETURNING id`).Scan(&uid))
 	must(pool.QueryRow(ctx, `INSERT INTO accounts (user_id, email, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, username, secret_enc)
-VALUES ($1, 'bench@silo.test', 'h', 1, 'none', 'h', 1, 'none', 'u', '\x00') RETURNING id`, uid).Scan(&acc))
+VALUES ($1, 'bench@marshmail.test', 'h', 1, 'none', 'h', 1, 'none', 'u', '\x00') RETURNING id`, uid).Scan(&acc))
 	for _, k := range []string{"INBOX", "SPAM", "TRASH"} {
 		var id int64
 		must(pool.QueryRow(ctx, `INSERT INTO labels (user_id, account_id, name, type, system_key) VALUES ($1, $2, $3, 'system', $3) RETURNING id`, uid, acc, k).Scan(&id))
@@ -74,9 +74,9 @@ INSERT INTO messages (user_id, account_id, thread_id, message_id_hdr, dedupe_key
   from_addr, from_text, recipients_text, body_text, body_state, search_tsv, search_ver)
 SELECT t.user_id, t.account_id, t.id, 'm' || t.id || '.' || n, 'm' || t.id || '.' || n || ':100', 1000 + (t.id * n) % 100000,
        t.sort_at - make_interval(secs => n), x.subj, 's' || x.s || '@dom' || (x.s % 97) || '.pl',
-       'Sender ' || x.s || ' <s' || x.s || '@dom' || (x.s % 97) || '.pl>', 'bench@silo.test', x.body, 'full',
+       'Sender ' || x.s || ' <s' || x.s || '@dom' || (x.s % 97) || '.pl>', 'bench@marshmail.test', x.body, 'full',
        setweight(to_tsvector('simple', x.subj), 'A') ||
-       setweight(to_tsvector('simple', 'Sender ' || x.s || ' s' || x.s || ' dom' || (x.s % 97) || ' pl bench silo test'), 'B') ||
+       setweight(to_tsvector('simple', 'Sender ' || x.s || ' s' || x.s || ' dom' || (x.s % 97) || ' pl bench marshmail test'), 'B') ||
        setweight(to_tsvector('simple', x.body), 'C'), 1
 FROM threads t CROSS JOIN generate_series(1, 3) n
 CROSS JOIN LATERAL (SELECT (t.id * 31 + n * 7) % 5000 AS s,
@@ -126,7 +126,7 @@ WHERE t.account_id = $1`, acc)
 			t.Errorf("%s: p95 %v >= 500ms", name, p95)
 		}
 	}
-	if os.Getenv("SILO_BENCH_EXPLAIN") == "true" {
+	if os.Getenv("MARSHMAIL_BENCH_EXPLAIN") == "true" {
 		for _, q := range []string{"w3", "w19999", "from:dom7.pl"} {
 			explainSearch(ctx, t, pool, v, uid, acc, q)
 		}

@@ -22,9 +22,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/blob"
-	"github.com/silopost/silo-server/internal/ops"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
 )
 
 // Errors of the package.

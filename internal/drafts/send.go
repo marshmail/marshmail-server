@@ -14,7 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mail"
 )
 
 // Errors of sending.
@@ -360,7 +360,7 @@ const AutocompleteLimit = 8
 // Autocomplete suggests recipients of the user (plan 5.1): contacts whose
 // address or name (or a word of it) starts with q, the most written to
 // first, then the most recent. Contacts are fed by ingest (From of received,
-// To/Cc of sent messages) and by sends from Silo.
+// To/Cc of sent messages) and by sends from Marshmail.
 func (s *Service) Autocomplete(ctx context.Context, userID int64, q string) ([]Contact, error) {
 	return mail.SuggestContacts(ctx, s.o.Pool, userID, q, AutocompleteLimit)
 }

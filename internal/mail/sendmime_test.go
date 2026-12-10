@@ -11,8 +11,8 @@ import (
 	"github.com/emersion/go-message"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/blob"
-	silomail "github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	marshmail "github.com/marshmail/marshmail-server/internal/mail"
 )
 
 // TestBuildSendMIMERelated checks the structure of a sent draft (plan 3.9
@@ -35,13 +35,13 @@ func TestBuildSendMIMERelated(t *testing.T) {
 		var raw []byte
 		must(t, e.tx(func(tx pgx.Tx) error {
 			id := strings.ReplaceAll(time.Now().Format("150405.000000000"), ".", "")
-			msgID, _, err := silomail.CreateDraftMessage(e.ctx, tx, silomail.NewDraft{AccountID: e.accountID, UserID: e.userID,
-				MessageIDHdr: id + "@silo.test", SiloDraftID: "d_" + id, DraftFields: silomail.DraftFields{
-					From: silomail.Address{Email: e.email}, To: []silomail.Address{{Email: "jan@firma.pl"}}, Subject: "Pic", BodyHTML: html}})
+			msgID, _, err := marshmail.CreateDraftMessage(e.ctx, tx, marshmail.NewDraft{AccountID: e.accountID, UserID: e.userID,
+				MessageIDHdr: id + "@marshmail.test", MarshmailDraftID: "d_" + id, DraftFields: marshmail.DraftFields{
+					From: marshmail.Address{Email: e.email}, To: []marshmail.Address{{Email: "jan@firma.pl"}}, Subject: "Pic", BodyHTML: html}})
 			if err != nil {
 				return err
 			}
-			if _, err := tx.Exec(e.ctx, `INSERT INTO drafts (message_id, user_id, account_id, to_addrs, subject, body_html, silo_draft_id)
+			if _, err := tx.Exec(e.ctx, `INSERT INTO drafts (message_id, user_id, account_id, to_addrs, subject, body_html, marshmail_draft_id)
 VALUES ($1, $2, $3, '[{"email":"jan@firma.pl"}]', 'Pic', $4, $5)`, msgID, e.userID, e.accountID, html, "d_"+id); err != nil {
 				return err
 			}
@@ -55,7 +55,7 @@ VALUES ($1, $2, $3, $4, $5, $6, '', $7, $8)`, msgID, e.userID, put(a[3]), a[0], 
 					return err
 				}
 			}
-			d, err := silomail.BuildSendMIME(e.ctx, tx, store, msgID, time.Now())
+			d, err := marshmail.BuildSendMIME(e.ctx, tx, store, msgID, time.Now())
 			if err != nil {
 				return err
 			}
@@ -103,7 +103,7 @@ VALUES ($1, $2, $3, $4, $5, $6, '', $7, $8)`, msgID, e.userID, put(a[3]), a[0], 
 		return strings.Join(out, "\n")
 	}
 
-	png := [4]string{"pic.png", "image/png", "pic1@silo", "PNGDATA"}
+	png := [4]string{"pic.png", "image/png", "pic1@marshmail", "PNGDATA"}
 	pdf := [4]string{"umowa.pdf", "application/pdf", "", "%PDF"}
 	cases := []struct {
 		name, html string
@@ -111,10 +111,10 @@ VALUES ($1, $2, $3, $4, $5, $6, '', $7, $8)`, msgID, e.userID, put(a[3]), a[0], 
 		want       string
 	}{
 		{"text only", "<p>Hi</p>", nil, "multipart/alternative\n text/plain\n text/html"},
-		{"inline only", `<p>Hi <img src="cid:pic1@silo"></p>`, [][4]string{png},
-			"multipart/related\n multipart/alternative\n  text/plain\n  text/html\n image/png inline <pic1@silo>"},
-		{"inline and attachment", `<p>Hi <img src="CID:pic1@silo"></p>`, [][4]string{png, pdf},
-			"multipart/mixed\n multipart/related\n  multipart/alternative\n   text/plain\n   text/html\n  image/png inline <pic1@silo>\n application/pdf attachment"},
+		{"inline only", `<p>Hi <img src="cid:pic1@marshmail"></p>`, [][4]string{png},
+			"multipart/related\n multipart/alternative\n  text/plain\n  text/html\n image/png inline <pic1@marshmail>"},
+		{"inline and attachment", `<p>Hi <img src="CID:pic1@marshmail"></p>`, [][4]string{png, pdf},
+			"multipart/mixed\n multipart/related\n  multipart/alternative\n   text/plain\n   text/html\n  image/png inline <pic1@marshmail>\n application/pdf attachment"},
 		{"unused inline", "<p>Hi</p>", [][4]string{png},
 			"multipart/mixed\n multipart/alternative\n  text/plain\n  text/html\n image/png attachment"},
 	}
@@ -125,13 +125,13 @@ VALUES ($1, $2, $3, $4, $5, $6, '', $7, $8)`, msgID, e.userID, put(a[3]), a[0], 
 			t.Errorf("%s:\n%s\nwant\n%s", c.name, got, c.want)
 		}
 	}
-	raw := build(`<img src="cid:pic1@silo">`, png, pdf)
-	for _, want := range []string{`type="multipart/alternative"`, "filename=umowa.pdf", "Content-Id: <pic1@silo>"} {
+	raw := build(`<img src="cid:pic1@marshmail">`, png, pdf)
+	for _, want := range []string{`type="multipart/alternative"`, "filename=umowa.pdf", "Content-Id: <pic1@marshmail>"} {
 		if !strings.Contains(raw, want) {
 			t.Errorf("no %q in\n%s", want, raw)
 		}
 	}
-	if strings.Contains(raw, "Bcc:") || strings.Contains(raw, silomail.HeaderSiloDraftID) {
-		t.Error("sent form carries Bcc or X-Silo-Draft-Id")
+	if strings.Contains(raw, "Bcc:") || strings.Contains(raw, marshmail.HeaderMarshmailDraftID) {
+		t.Error("sent form carries Bcc or X-Marshmail-Draft-Id")
 	}
 }

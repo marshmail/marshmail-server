@@ -10,8 +10,8 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mailview"
 )
 
 // origAttachment is an attachment of the replied or forwarded message.
@@ -206,11 +206,13 @@ VALUES ($1, $2, $3, $4, $5, $6, '', $7, $8) RETURNING id`, msgID, userID, a.sha,
 }
 
 // quoteClass marks the quote of an HTML original in a prefilled body (like
-// Gmail's gmail_quote): silo-web shows such a quote as is, in a sandboxed
+// Gmail's gmail_quote): marshmail-web shows such a quote as is, in a sandboxed
 // frame, and saves it back unchanged. quoteStyle draws a reply's quote for
 // mail clients that know nothing of the class.
+// Quotes written before the rename from Silopost carry the class silo_quote; the
+// server never reads the class, so recognising both is up to the clients.
 const (
-	quoteClass = "silo_quote"
+	quoteClass = "marshmail_quote"
 	quoteStyle = "margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex"
 )
 

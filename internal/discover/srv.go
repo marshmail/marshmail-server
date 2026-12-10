@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/silopost/silo-server/internal/netx"
+	"github.com/marshmail/marshmail-server/internal/netx"
 )
 
 // srvService is one RFC 6186 / RFC 8314 service label.

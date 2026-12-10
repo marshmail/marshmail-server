@@ -152,7 +152,7 @@ type VanishedResult struct {
 // deleted; a message with other locations only gets its labels re-derived, a
 // message with none is marked orphaned_at = now() (it leaves the lists but
 // keeps its row, user labels and thread). A local draft (drafts row) is never orphaned:
-// it lives in Silo whether or not its copy is on the server. The STATUS sweep and the orphan_gc
+// it lives in Marshmail whether or not its copy is on the server. The STATUS sweep and the orphan_gc
 // job (PurgeOrphans) are the sync engine's business.
 func LocationVanished(ctx context.Context, db DB, folderID int64, uids []uint32) (*VanishedResult, error) {
 	res := &VanishedResult{}

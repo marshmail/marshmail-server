@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 // owned are the ids of every kind a user has: the targets of the other user.
@@ -330,9 +330,9 @@ func TestUserIsolation(t *testing.T) {
 		want bool
 	}{{la, false}, {lb, true}} {
 		var list api.ThreadList
-		serve(s.h, as(c.l, req{method: "GET", path: "/threads?q=silo2"})).json(&list)
+		serve(s.h, as(c.l, req{method: "GET", path: "/threads?q=marshmail2"})).json(&list)
 		if (len(list.Threads) > 0) != c.want {
-			t.Errorf("search silo2 as %s: %+v", c.l.body.User.Email, list.Threads)
+			t.Errorf("search marshmail2 as %s: %+v", c.l.body.User.Email, list.Threads)
 		}
 	}
 

@@ -13,12 +13,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/store"
-	silosync "github.com/silopost/silo-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/store"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
 )
 
-// rebuildCacheCmd implements `silo-server rebuild-cache --account ID|--all
+// rebuildCacheCmd implements `marshmail-server rebuild-cache --account ID|--all
 // [--yes]` (plan 2.4, 3.3): the same as POST /accounts/{id}/resync {mode:
 // rebuild}, for an administrator (also after TRUNCATE of the cache tables).
 // It records the request and queues the job; the running server (or the
@@ -41,7 +41,7 @@ func rebuildCacheCmd(ctx context.Context, args []string) error {
 		return fmt.Errorf("config: %w", err)
 	}
 	if cfg.DatabaseURL == "" {
-		return errors.New("SILO_DATABASE_URL is required")
+		return errors.New("MARSHMAIL_DATABASE_URL is required")
 	}
 	if !*yes {
 		what := fmt.Sprintf("account %d", *accountID)
@@ -78,14 +78,14 @@ func runRebuildCache(ctx context.Context, pool *pgxpool.Pool, accountID int64, a
 	}
 	failed := 0
 	for _, id := range ids {
-		err := silosync.RebuildAccount(ctx, pool, id)
+		err := marshmailsync.RebuildAccount(ctx, pool, id)
 		switch {
 		case err == nil:
-			fmt.Fprintf(out, "rebuild of account %d queued; silo-server serve performs it (sync-status shows the initial sync)\n", id)
+			fmt.Fprintf(out, "rebuild of account %d queued; marshmail-server serve performs it (sync-status shows the initial sync)\n", id)
 			continue
-		case errors.Is(err, silosync.ErrNotFound):
+		case errors.Is(err, marshmailsync.ErrNotFound):
 			err = fmt.Errorf("account %d not found", id)
-		case errors.Is(err, silosync.ErrRebuildBlocked):
+		case errors.Is(err, marshmailsync.ErrRebuildBlocked):
 			err = fmt.Errorf("account %d: %v: wait until sends in flight and pending operations are done", id, err)
 		}
 		if !all {

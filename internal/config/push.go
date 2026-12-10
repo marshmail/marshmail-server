@@ -1,7 +1,7 @@
 package config
 
 // PushExpo is the push provider of GET /meta push.providers and of
-// POST /devices: the Expo Push Service (silo-mobile).
+// POST /devices: the Expo Push Service (marshmail-mobile).
 const PushExpo = "expo"
 
 // Official endpoints of the Expo Push Service.
@@ -16,9 +16,9 @@ const (
 // override the official endpoints for tests against a fake service; leave
 // them empty in production.
 type PushConfig struct {
-	Enabled         bool   `env:"SILO_PUSH_ENABLED" envDefault:"true"`
-	ExpoSendURL     string `env:"SILO_PUSH_EXPO_SEND_URL"`
-	ExpoReceiptsURL string `env:"SILO_PUSH_EXPO_RECEIPTS_URL"`
+	Enabled         bool   `env:"MARSHMAIL_PUSH_ENABLED" envDefault:"true"`
+	ExpoSendURL     string `env:"MARSHMAIL_PUSH_EXPO_SEND_URL"`
+	ExpoReceiptsURL string `env:"MARSHMAIL_PUSH_EXPO_RECEIPTS_URL"`
 }
 
 // Providers lists the enabled push providers; never nil.

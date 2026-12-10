@@ -14,14 +14,14 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/accounts"
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/ops"
-	silosync "github.com/silopost/silo-server/internal/sync"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/accounts"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 func TestSearchAPI(t *testing.T) {
@@ -48,7 +48,7 @@ SELECT id, user_id, $2, $2, $3, 1 FROM accounts WHERE id = $1 RETURNING id`, acc
 		err := pgx.BeginFunc(ctx, e.pool, func(tx pgx.Tx) error {
 			_, err := mail.IngestBatch(ctx, tx, accID, folders[folder], []mail.FetchedMessage{{
 				UID: uint32(uid), Size: 1000, InternalDate: when,
-				Header: fmt.Appendf(nil, "From: %s\r\nSubject: %s\r\nMessage-ID: <s%d.%s@silo.test>\r\n\r\n", from, subject, uid, folder),
+				Header: fmt.Appendf(nil, "From: %s\r\nSubject: %s\r\nMessage-ID: <s%d.%s@marshmail.test>\r\n\r\n", from, subject, uid, folder),
 			}})
 			return err
 		})
@@ -145,7 +145,7 @@ SELECT id, user_id, $2, $2, $3, 1 FROM accounts WHERE id = $1 RETURNING id`, acc
 	api.Mount(slow, api.Options{
 		Auth:     auth.New(auth.Options{Pool: e.pool, Keys: e.ring, Config: e.cfg}),
 		Accounts: accounts.New(accounts.Options{Pool: e.pool, Keys: e.ring, Config: e.cfg}),
-		Sync:     silosync.NewService(e.pool), Ops: ops.NewService(e.pool, 10*time.Second), View: view, Drafts: e.drafts,
+		Sync:     marshmailsync.NewService(e.pool), Ops: ops.NewService(e.pool, 10*time.Second), View: view, Drafts: e.drafts,
 		PublicURL: publicURL,
 	})
 	lock, err := e.pool.Begin(ctx)

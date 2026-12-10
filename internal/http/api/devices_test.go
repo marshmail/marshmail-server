@@ -12,13 +12,13 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/push"
-	"github.com/silopost/silo-server/internal/secrets"
-	"github.com/silopost/silo-server/internal/store"
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/push"
+	"github.com/marshmail/marshmail-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
 )
 
 // deviceEnv is the API over Postgres only: sessions are inserted directly.
@@ -71,12 +71,12 @@ func (e *deviceEnv) user(accounts int) deviceUser {
 	ctx := context.Background()
 	e.seq++
 	var u deviceUser
-	if err := e.pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, fmt.Sprintf("dev%d@silo.test", e.seq)).Scan(&u.id); err != nil {
+	if err := e.pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, fmt.Sprintf("dev%d@marshmail.test", e.seq)).Scan(&u.id); err != nil {
 		e.t.Fatal(err)
 	}
 	for i := range accounts {
 		var id int64
-		email := fmt.Sprintf("dev%d-%d@silo.test", e.seq, i)
+		email := fmt.Sprintf("dev%d-%d@marshmail.test", e.seq, i)
 		if err := e.pool.QueryRow(ctx, `
 INSERT INTO accounts (user_id, email, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, username, secret_enc)
 VALUES ($1, $2, 'imap.test', 993, 'implicit', 'smtp.test', 465, 'implicit', $3, '\x00') RETURNING id`, u.id, email, email).Scan(&id); err != nil {

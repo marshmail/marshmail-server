@@ -7,11 +7,11 @@ import (
 	"slices"
 	"time"
 
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/ops"
-	"github.com/silopost/silo-server/internal/search"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/search"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // NeedsBody reports whether the query has a term that looks at the body (a

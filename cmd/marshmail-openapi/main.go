@@ -1,4 +1,4 @@
-// Command silo-openapi writes the OpenAPI 3.1 document of the REST API to a
+// Command marshmail-openapi writes the OpenAPI 3.1 document of the REST API to a
 // file (default api/openapi.yaml). It needs no database or configuration, and
 // its output is deterministic so CI can diff it against the committed copy.
 package main
@@ -11,14 +11,14 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/silopost/silo-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/http/api"
 )
 
 func main() {
 	out := flag.String("o", "api/openapi.yaml", "output file")
 	flag.Parse()
 	if err := run(*out); err != nil {
-		fmt.Fprintf(os.Stderr, "silo-openapi: %v\n", err)
+		fmt.Fprintf(os.Stderr, "marshmail-openapi: %v\n", err)
 		os.Exit(1)
 	}
 }

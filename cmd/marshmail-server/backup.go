@@ -11,11 +11,11 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/backup"
-	"github.com/silopost/silo-server/internal/blob"
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/secrets"
-	"github.com/silopost/silo-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/backup"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/store"
 )
 
 func init() {
@@ -24,7 +24,7 @@ func init() {
 }
 
 // backupEnv is what the backup commands need: database, secret keys and the
-// blob store of the instance (SILO_BLOB_BACKEND).
+// blob store of the instance (MARSHMAIL_BLOB_BACKEND).
 type backupEnv struct {
 	pool  *pgxpool.Pool
 	keys  *secrets.Keyring
@@ -37,12 +37,12 @@ func openBackupEnv(ctx context.Context, needKeys bool) (*backupEnv, error) {
 		return nil, fmt.Errorf("config: %w", err)
 	}
 	if cfg.DatabaseURL == "" {
-		return nil, errors.New("SILO_DATABASE_URL is required")
+		return nil, errors.New("MARSHMAIL_DATABASE_URL is required")
 	}
 	e := &backupEnv{}
 	if needKeys {
 		if cfg.SecretKey == "" {
-			return nil, errors.New("SILO_SECRET_KEY is required (account secrets stay encrypted with it)")
+			return nil, errors.New("MARSHMAIL_SECRET_KEY is required (account secrets stay encrypted with it)")
 		}
 		current, previous, err := cfg.SecretKeys()
 		if err != nil {
@@ -67,7 +67,7 @@ func printWarnings(st *backup.Stats) {
 	}
 }
 
-// exportMetadataCmd implements `silo-server export-metadata [--out FILE|-]
+// exportMetadataCmd implements `marshmail-server export-metadata [--out FILE|-]
 // [--user EMAIL] [--no-local-blobs]`: the metadata backup (package backup).
 // A file is written next to its final name and renamed when complete.
 func exportMetadataCmd(ctx context.Context, args []string) error {
@@ -87,7 +87,7 @@ func exportMetadataCmd(ctx context.Context, args []string) error {
 	var w io.Writer = os.Stdout
 	var tmp *os.File
 	if *out != "-" {
-		if tmp, err = os.CreateTemp(filepath.Dir(*out), ".silo-export-*"); err != nil {
+		if tmp, err = os.CreateTemp(filepath.Dir(*out), ".marshmail-export-*"); err != nil {
 			return err
 		}
 		defer func() {
@@ -117,9 +117,9 @@ func exportMetadataCmd(ctx context.Context, args []string) error {
 	return nil
 }
 
-// importMetadataCmd implements `silo-server import-metadata --in FILE|-
-// [--merge]`. Run it on a migrated database (`silo-server migrate up`) with
-// the SILO_SECRET_KEY of the export; the server picks up the queued jobs
+// importMetadataCmd implements `marshmail-server import-metadata --in FILE|-
+// [--merge]`. Run it on a migrated database (`marshmail-server migrate up`) with
+// the MARSHMAIL_SECRET_KEY of the export; the server picks up the queued jobs
 // (initial sync, metadata_restore, send) when it runs.
 func importMetadataCmd(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("import-metadata", flag.ContinueOnError)

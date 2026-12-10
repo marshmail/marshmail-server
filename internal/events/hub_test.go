@@ -12,8 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/store"
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
+	"github.com/marshmail/marshmail-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
 )
 
 func newHub(t *testing.T, buffer int) (*Hub, *pgxpool.Pool, int64) {
@@ -29,7 +29,7 @@ func newHub(t *testing.T, buffer int) (*Hub, *pgxpool.Pool, int64) {
 	}
 	t.Cleanup(pool.Close)
 	var uid int64
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('hub@silo.test') RETURNING id`).Scan(&uid); err != nil {
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('hub@marshmail.test') RETURNING id`).Scan(&uid); err != nil {
 		t.Fatal(err)
 	}
 	h := New(Options{Pool: pool, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Buffer: buffer, PollInterval: time.Hour})
@@ -58,7 +58,7 @@ func TestDeliveryAfterCommitWithMappedIDs(t *testing.T) {
 	var inbox int64
 	var acc int64
 	if err := pool.QueryRow(ctx, `INSERT INTO accounts (user_id, email, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, username, secret_enc)
-VALUES ($1, 'a@silo.test', 'h', 1, 'none', 'h', 1, 'none', 'u', '\x00') RETURNING id`, uid).Scan(&acc); err != nil {
+VALUES ($1, 'a@marshmail.test', 'h', 1, 'none', 'h', 1, 'none', 'u', '\x00') RETURNING id`, uid).Scan(&acc); err != nil {
 		t.Fatal(err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO labels (user_id, account_id, name, type, system_key) VALUES ($1, $2, 'Inbox', 'system', 'INBOX') RETURNING id`, uid, acc).Scan(&inbox); err != nil {

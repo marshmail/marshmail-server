@@ -7,7 +7,7 @@ import (
 	"github.com/emersion/go-imap/v2"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mail"
 )
 
 // discover lists the folders of the account (plan 3.5.3 step 1): LIST with

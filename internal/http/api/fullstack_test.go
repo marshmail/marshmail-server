@@ -16,23 +16,23 @@ import (
 	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/silopost/silo-server/internal/accounts"
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/blob"
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/events"
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/imapx"
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/ops"
-	silosync "github.com/silopost/silo-server/internal/sync"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/testutil/smtptest"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/accounts"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/events"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/imapx"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/testutil/smtptest"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
-// fullStack is the whole server as cmd/silo-server wires it (sync engine,
+// fullStack is the whole server as cmd/marshmail-server wires it (sync engine,
 // job worker with the sync, write-back and send jobs, event hub, drafts)
 // over one Postgres and the Dovecot of newEnv, behind a real HTTP server
 // (SSE). The default SMTP server records what it accepts for imaptest.User.
@@ -58,9 +58,9 @@ func newFullStack(t *testing.T, tweak func(*config.Config)) *fullStack {
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	jobs := worker.New(worker.Options{Pool: e.pool, Logger: logger, Concurrency: 4, PollInterval: 100 * time.Millisecond})
-	mgr := silosync.NewManager(silosync.Deps{
+	mgr := marshmailsync.NewManager(marshmailsync.Deps{
 		Pool: e.pool, Keys: e.ring, Blobs: blobs, Logger: logger,
-		Settings: silosync.Settings{MaxConnections: 3, InitialConcurrency: 2, PollInterval: time.Minute, BackfillRate: 50 << 20,
+		Settings: marshmailsync.Settings{MaxConnections: 3, InitialConcurrency: 2, PollInterval: time.Minute, BackfillRate: 50 << 20,
 			MaxMessageBytes: 50 << 20, InsecureTLS: true},
 		Backoff: []time.Duration{100 * time.Millisecond, 200 * time.Millisecond},
 	})
@@ -93,7 +93,7 @@ func newFullStack(t *testing.T, tweak func(*config.Config)) *fullStack {
 		Auth: auth.New(auth.Options{Pool: e.pool, Keys: e.ring, Config: e.cfg, MinLoginDuration: 20 * time.Millisecond,
 			LoginLimit: auth.Limit{Burst: 1000, Every: time.Second}}),
 		Accounts: accounts.New(accounts.Options{Pool: e.pool, Keys: e.ring, Config: e.cfg}),
-		Sync:     silosync.NewService(e.pool), Ops: ops.NewService(e.pool, 30*time.Second),
+		Sync:     marshmailsync.NewService(e.pool), Ops: ops.NewService(e.pool, 30*time.Second),
 		View: view, Drafts: dr, Events: hub, PublicURL: publicURL,
 	})
 	s := &fullStack{env: e, h: r, hub: hub, smtp: smtp}

@@ -13,8 +13,8 @@ import (
 	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // Event and error codes of the write-back.
@@ -578,7 +578,7 @@ func (s *session) storeFlags(ctx context.Context, c *conn, f *opFolder, ls []opL
 // folderKeywords drops from add the user label keywords that folder f cannot
 // keep: labels already local in f, and new keywords beyond the folder's
 // keyword limit (those labels become local in f). Keywords other than user
-// labels ($SiloSnoozed, $Forwarded, ...) are always tried.
+// labels ($MarshmailSnoozed, $Forwarded, ...) are always tried.
 func (s *session) folderKeywords(ctx context.Context, c *conn, f *opFolder, add []string) ([]string, error) {
 	var kws []string
 	for _, k := range add {
@@ -811,7 +811,7 @@ RETURNING id`, s.acc.id, s.acc.userID, name, role).Scan(&f.id)
 // moveMessages moves UIDs of one folder (plan 3.6, ADR 0006): UID MOVE when
 // available; otherwise UID COPY + \Deleted, then UID EXPUNGE with UIDPLUS, a
 // plain EXPUNGE only in Trash/Drafts, and nothing else (the source copy stays
-// flagged \Deleted, which Silo treats as gone). COPYUID places the message in
+// flagged \Deleted, which Marshmail treats as gone). COPYUID places the message in
 // the target without waiting for the sync.
 func (s *session) moveMessages(ctx context.Context, c *conn, src, dst *opFolder, ls []opLoc, add, remove []string) (func(tx pgx.Tx) error, error) {
 	if err := c.ensure(ctx, src.name); err != nil {

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/silopost/silo-server/internal/imapx"
-	"github.com/silopost/silo-server/internal/oauth"
+	"github.com/marshmail/marshmail-server/internal/imapx"
+	"github.com/marshmail/marshmail-server/internal/oauth"
 )
 
 // TokenSource hands out OAuth2 access tokens of xoauth2 accounts

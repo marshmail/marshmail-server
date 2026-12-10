@@ -15,14 +15,14 @@ const (
 	RoleJunk    = "junk"
 	RoleArchive = "archive"
 	RoleAll     = "all"
-	RoleSnoozed = "snoozed" // created by Silo on the first snooze (plan 3.10)
+	RoleSnoozed = "snoozed" // created by Marshmail on the first snooze (plan 3.10)
 	RoleUser    = "user"
 )
 
 // MappableRoles are the roles a user may assign manually (folder_mapping keys).
 var MappableRoles = []string{RoleSent, RoleDrafts, RoleTrash, RoleJunk, RoleArchive, RoleAll, RoleSnoozed}
 
-// DefaultSnoozedName is the folder Silo creates for snoozed mail when the
+// DefaultSnoozedName is the folder Marshmail creates for snoozed mail when the
 // account has none and folder_mapping["snoozed"] names no other.
 const DefaultSnoozedName = "Snoozed"
 

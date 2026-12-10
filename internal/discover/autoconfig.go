@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/silopost/silo-server/internal/netx"
+	"github.com/marshmail/marshmail-server/internal/netx"
 )
 
 // maxRedirects bounds the redirects followed by one autoconfig request.
@@ -74,7 +74,7 @@ func (d *Discoverer) ispdbHost() string {
 func (d *Discoverer) ispdb(ctx context.Context, email, domain string) found {
 	base := d.ispdbBase()
 	if base == "" {
-		return found{detail: "disabled (SILO_AUTOCONFIG_ISPDB_URL=off)"}
+		return found{detail: "disabled (MARSHMAIL_AUTOCONFIG_ISPDB_URL=off)"}
 	}
 	u := strings.TrimSuffix(base, "/") + "/" + domain
 	body, err := d.fetch(ctx, u)
@@ -150,7 +150,7 @@ func (d *Discoverer) fetch(ctx context.Context, rawURL string) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/xml, text/xml")
-	req.Header.Set("User-Agent", "silo-server autoconfig")
+	req.Header.Set("User-Agent", "marshmail-server autoconfig")
 	resp, err := d.client.Do(req)
 	if err != nil {
 		return nil, errors.New(errText(err))

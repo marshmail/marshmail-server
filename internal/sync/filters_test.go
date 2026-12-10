@@ -9,16 +9,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/filters"
-	"github.com/silopost/silo-server/internal/ops"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/filters"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // mailFrom is a message from the given sender with a body.
 func mailFrom(id int, from, subject, body string, date time.Time) []byte {
 	var b bytes.Buffer
-	fmt.Fprintf(&b, "From: %s\r\nTo: silo@silo.test\r\nSubject: %s\r\nMessage-ID: <f%d@silo.test>\r\nDate: %s\r\n", from, subject, id, date.Format(time.RFC1123Z))
+	fmt.Fprintf(&b, "From: %s\r\nTo: marshmail@marshmail.test\r\nSubject: %s\r\nMessage-ID: <f%d@marshmail.test>\r\nDate: %s\r\n", from, subject, id, date.Format(time.RFC1123Z))
 	fmt.Fprintf(&b, "Content-Type: text/plain; charset=utf-8\r\n\r\n%s\r\n", body)
 	return b.Bytes()
 }
@@ -85,7 +85,7 @@ func TestFilters(t *testing.T) {
 			return e.a.int(`SELECT count(*) FROM jobs WHERE kind IN ('filter_eval', 'filter_apply') AND status = 'pending'`) == 0
 		})
 	}
-	// archiveName is the folder of role archive ("Archive", created by Silo on
+	// archiveName is the folder of role archive ("Archive", created by Marshmail on
 	// the first archive), "?" before it exists.
 	archiveName := func() string {
 		name := "?"
@@ -96,26 +96,26 @@ func TestFilters(t *testing.T) {
 	// Mail from before filters_since (INTERNALDATE two days ago).
 	appendMsg(t, e.other, "INBOX", mailFrom(1, "News <x@news.test>", "Old news", "old", time.Now().Add(-48*time.Hour)), nil, time.Now().Add(-48*time.Hour))
 	sync()
-	oldID := synced("f1@silo.test")
+	oldID := synced("f1@marshmail.test")
 
 	t.Run("new mail: Archive and keyword on the server", func(t *testing.T) {
 		appendMsg(t, e.other, "INBOX", mailFrom(2, "News <x@news.test>", "Fresh news", "new", time.Now()), nil, time.Now())
 		appendMsg(t, e.other, "INBOX", mailFrom(3, "Jan <jan@firma.pl>", "Hello", "hi", time.Now()), nil, time.Now())
 		sync()
-		id := synced("f2@silo.test")
-		other := synced("f3@silo.test")
+		id := synced("f2@marshmail.test")
+		other := synced("f3@marshmail.test")
 		waitFor(t, 30*time.Second, "f2 in Archive on the server", func() bool {
-			return slices.Equal(e.serverFolders("f2@silo.test"), []string{archiveName()})
+			return slices.Equal(e.serverFolders("f2@marshmail.test"), []string{archiveName()})
 		})
 		e.waitNoJobs(15 * time.Second)
-		waitFor(t, 15*time.Second, "keyword of Y on the server", func() bool { return slices.Contains(e.serverFlags("f2@silo.test"), kw) })
+		waitFor(t, 15*time.Second, "keyword of Y on the server", func() bool { return slices.Contains(e.serverFlags("f2@marshmail.test"), kw) })
 		if l := e.a.labelsOf(id); l["INBOX"] || !l["ARCHIVE"] || !l["Y"] {
 			t.Errorf("labels of the filtered message: %v", l)
 		}
 		if l := e.a.labelsOf(other); !l["INBOX"] || l["Y"] {
 			t.Errorf("labels of an unmatched message: %v", l)
 		}
-		if f := e.serverFolders("f3@silo.test"); !slices.Equal(f, []string{"INBOX"}) {
+		if f := e.serverFolders("f3@marshmail.test"); !slices.Equal(f, []string{"INBOX"}) {
 			t.Errorf("unmatched message moved: %v", f)
 		}
 		if n := e.a.int(`SELECT count(*) FROM operations WHERE user_id = $1`, e.a.userID); n != 0 {
@@ -128,7 +128,7 @@ func TestFilters(t *testing.T) {
 		if l := e.a.labelsOf(oldID); !l["INBOX"] || l["Y"] {
 			t.Errorf("labels of old mail: %v", l)
 		}
-		if f := e.serverFolders("f1@silo.test"); !slices.Equal(f, []string{"INBOX"}) {
+		if f := e.serverFolders("f1@marshmail.test"); !slices.Equal(f, []string{"INBOX"}) {
 			t.Errorf("old mail moved: %v", f)
 		}
 	})
@@ -141,11 +141,11 @@ func TestFilters(t *testing.T) {
 		}
 		filterJobsDone()
 		waitFor(t, 30*time.Second, "f1 in Archive on the server", func() bool {
-			return slices.Equal(e.serverFolders("f1@silo.test"), []string{archiveName()})
+			return slices.Equal(e.serverFolders("f1@marshmail.test"), []string{archiveName()})
 		})
 		e.waitNoJobs(15 * time.Second)
-		if !slices.Contains(e.serverFlags("f1@silo.test"), kw) {
-			t.Errorf("no keyword on f1: %v", e.serverFlags("f1@silo.test"))
+		if !slices.Contains(e.serverFlags("f1@marshmail.test"), kw) {
+			t.Errorf("no keyword on f1: %v", e.serverFlags("f1@marshmail.test"))
 		}
 		if l := e.a.labelsOf(oldID); l["INBOX"] || !l["ARCHIVE"] || !l["Y"] {
 			t.Errorf("labels of old mail after apply: %v", l)
@@ -162,13 +162,13 @@ func TestFilters(t *testing.T) {
 		must(t, err)
 		appendMsg(t, e.other, "INBOX", mailFrom(4, "Ala <ala@firma.pl>", "Plain subject", "Kod: zebrakod 42", time.Now()), nil, time.Now())
 		sync()
-		id := synced("f4@silo.test")
+		id := synced("f4@marshmail.test")
 		filterJobsDone()
 		if l := e.a.labelsOf(id); !l["STARRED"] {
-			_, _, state, _ := e.a.msgByHdr("f4@silo.test")
+			_, _, state, _ := e.a.msgByHdr("f4@marshmail.test")
 			t.Errorf("body word not matched: labels %v, body_state %s, fetches %d", l, state, bodies.calls.Load())
 		}
-		waitFor(t, 15*time.Second, "\\Flagged on the server", func() bool { return slices.Contains(e.serverFlags("f4@silo.test"), `\Flagged`) })
+		waitFor(t, 15*time.Second, "\\Flagged on the server", func() bool { return slices.Contains(e.serverFlags("f4@marshmail.test"), `\Flagged`) })
 
 		must(t, fsvc.Delete(ctx, e.a.userID, bf.ID))
 	})

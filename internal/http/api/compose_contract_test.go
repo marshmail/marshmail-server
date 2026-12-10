@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/http/api"
 )
 
 // TestDraftSyncNowAndCleanup covers syncNow of PUT /drafts/{id} (plan 3.8
@@ -73,7 +73,7 @@ WHERE om.message_id = $1 AND j.payload->>'op' = 'append' AND j.status = 'pending
 		t.Fatalf("save edited: %d %s", r.Code, r.Body)
 	}
 	var reply api.Draft
-	origID, _ := s.ingest(1, "From: jan@firma.pl\r\nTo: silo@silo.test\r\nSubject: Oferta\r\nMessage-ID: <o@firma.pl>\r\n\r\n")
+	origID, _ := s.ingest(1, "From: jan@firma.pl\r\nTo: marshmail@marshmail.test\r\nSubject: Oferta\r\nMessage-ID: <o@firma.pl>\r\n\r\n")
 	serve(s.web, s.as(req{method: "POST", path: "/drafts", body: map[string]any{"replyToMessageId": id36("m_", origID)}})).json(&reply)
 
 	if n, err := s.drafts.PurgeEmptyDrafts(ctx, time.Now()); err != nil || n != 0 {

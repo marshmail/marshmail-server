@@ -10,8 +10,8 @@ import (
 	"github.com/emersion/go-sasl"
 	"github.com/emersion/go-smtp"
 
-	"github.com/silopost/silo-server/internal/oauth"
-	"github.com/silopost/silo-server/internal/testutil/smtptest"
+	"github.com/marshmail/marshmail-server/internal/oauth"
+	"github.com/marshmail/marshmail-server/internal/testutil/smtptest"
 )
 
 func TestXOAuth2(t *testing.T) {

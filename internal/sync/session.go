@@ -12,8 +12,8 @@ import (
 	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/imapx"
-	"github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/imapx"
+	"github.com/marshmail/marshmail-server/internal/mail"
 )
 
 // session is one connected period of an account. The sync connection and all
@@ -35,7 +35,7 @@ type session struct {
 	candidates map[int64][]uint32  // phase B: UIDs below the cursor still to process, ascending
 	bodySkip   map[int64]time.Time // bodies the server did not return; retried later
 	bodyWork   bool                // phase C may have work
-	backfillAt time.Time           // body backfill pacing (SILO_SYNC_BACKFILL_RATE)
+	backfillAt time.Time           // body backfill pacing (MARSHMAIL_SYNC_BACKFILL_RATE)
 	slowUntil  time.Time           // after NO [OVERQUOTA]/[LIMIT]
 	quotaHit   bool
 	lastProg   time.Time
@@ -77,7 +77,7 @@ func (s *session) close() {
 }
 
 // startOps opens the ops connection when the pool allows a third one
-// (SILO_SYNC_MAX_CONNECTIONS_PER_ACCOUNT >= 3); otherwise, or when the
+// (MARSHMAIL_SYNC_MAX_CONNECTIONS_PER_ACCOUNT >= 3); otherwise, or when the
 // server refuses it, the sync connection executes the write-back.
 func (s *session) startOps(ctx context.Context) {
 	s.w.mu.Lock()

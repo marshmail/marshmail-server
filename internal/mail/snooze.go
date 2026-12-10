@@ -14,7 +14,12 @@ const JobSnoozeWake = "snooze_wake"
 // FlagSnoozed is the keyword set on snoozed messages on the server (when the
 // server keeps keywords), so that other clients can tell them apart. It is
 // never a label (IsLabelKeyword).
-const FlagSnoozed = "$SiloSnoozed"
+const FlagSnoozed = "$MarshmailSnoozed"
+
+// FlagSnoozedLegacy is the keyword Silopost, this project's former name, set on
+// snoozed messages; it stays recognised (never a label, removed on wake) for
+// messages snoozed before the rename.
+const FlagSnoozedLegacy = "$SiloSnoozed"
 
 // EnqueueSnoozeWake queues snooze_wake to run now unless one is already
 // waiting (a running one does not count: it may have missed the change).

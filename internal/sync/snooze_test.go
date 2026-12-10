@@ -8,8 +8,8 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 // TestSnooze runs the snooze scenarios of plan 3.10 against Dovecot on the
@@ -56,17 +56,17 @@ func testSnooze(t *testing.T, p imaptest.Profile) {
 	}
 	hasFlag := func(hdr, flag string) bool { return slices.Contains(e.serverFlags(hdr), flag) }
 
-	t.Run("snooze moves to a Snoozed folder created by Silo", func(t *testing.T) {
-		id, th := e.thread("m1@silo.test")
+	t.Run("snooze moves to a Snoozed folder created by Marshmail", func(t *testing.T) {
+		id, th := e.thread("m1@marshmail.test")
 		_, err := e.svc.Snooze(ctx, e.a.userID, th, time.Now().Add(time.Hour), "test")
 		must(t, err)
 		if l := e.a.labelsOf(id); !l["SNOOZED"] || l["INBOX"] {
 			t.Fatalf("labels after snooze: %v", l)
 		}
-		if f := e.serverFolders("m1@silo.test"); !slices.Equal(f, []string{"INBOX"}) {
+		if f := e.serverFolders("m1@marshmail.test"); !slices.Equal(f, []string{"INBOX"}) {
 			t.Errorf("server changed inside the undo window: %v", f)
 		}
-		waitFor(t, 15*time.Second, "m1 in Snoozed", func() bool { return slices.Equal(e.serverFolders("m1@silo.test"), []string{"Snoozed"}) })
+		waitFor(t, 15*time.Second, "m1 in Snoozed", func() bool { return slices.Equal(e.serverFolders("m1@marshmail.test"), []string{"Snoozed"}) })
 		e.waitNoJobs(10 * time.Second)
 		if n := e.a.int(`SELECT count(*) FROM mailbox_folders WHERE account_id = $1 AND name = 'Snoozed' AND role = 'snoozed'`, e.a.id); n != 1 {
 			t.Error("Snoozed not recorded with its role")
@@ -74,10 +74,10 @@ func testSnooze(t *testing.T, p imaptest.Profile) {
 		if n := e.a.int(`SELECT count(*) FROM accounts WHERE id = $1 AND folder_mapping->>'snoozed' = 'Snoozed'`, e.a.id); n != 1 {
 			t.Error("Snoozed not stored in folder_mapping")
 		}
-		if keywords && !hasFlag("m1@silo.test", mail.FlagSnoozed) {
-			t.Errorf("no %s on the server: %v", mail.FlagSnoozed, e.serverFlags("m1@silo.test"))
+		if keywords && !hasFlag("m1@marshmail.test", mail.FlagSnoozed) {
+			t.Errorf("no %s on the server: %v", mail.FlagSnoozed, e.serverFlags("m1@marshmail.test"))
 		}
-		if !hasFlag("m1@silo.test", `\Seen`) {
+		if !hasFlag("m1@marshmail.test", `\Seen`) {
 			t.Fatal("m1 should still be read")
 		}
 		if l := e.a.labelsOf(id); !l["SNOOZED"] || l["INBOX"] {
@@ -86,7 +86,7 @@ func testSnooze(t *testing.T, p imaptest.Profile) {
 	})
 
 	t.Run("wake at the time: INBOX, unread, on top", func(t *testing.T) {
-		id, th := e.thread("m1@silo.test")
+		id, th := e.thread("m1@marshmail.test")
 		wakeNow(th)
 		if l := e.a.labelsOf(id); !l["INBOX"] || l["SNOOZED"] {
 			t.Errorf("labels after wake: %v", l)
@@ -99,10 +99,10 @@ func testSnooze(t *testing.T, p imaptest.Profile) {
 		if int64(top) != th {
 			t.Errorf("top of INBOX is thread %d, want %d", top, th)
 		}
-		waitFor(t, 15*time.Second, "m1 back in INBOX", func() bool { return slices.Equal(e.serverFolders("m1@silo.test"), []string{"INBOX"}) })
+		waitFor(t, 15*time.Second, "m1 back in INBOX", func() bool { return slices.Equal(e.serverFolders("m1@marshmail.test"), []string{"INBOX"}) })
 		e.waitNoJobs(10 * time.Second)
-		if hasFlag("m1@silo.test", `\Seen`) || hasFlag("m1@silo.test", mail.FlagSnoozed) {
-			t.Errorf("flags after wake: %v", e.serverFlags("m1@silo.test"))
+		if hasFlag("m1@marshmail.test", `\Seen`) || hasFlag("m1@marshmail.test", mail.FlagSnoozed) {
+			t.Errorf("flags after wake: %v", e.serverFlags("m1@marshmail.test"))
 		}
 		if l := e.a.labelsOf(id); !l["INBOX"] || l["SNOOZED"] {
 			t.Errorf("labels after the write-back: %v", l)
@@ -111,24 +111,24 @@ func testSnooze(t *testing.T, p imaptest.Profile) {
 	})
 
 	t.Run("a new message wakes the thread", func(t *testing.T) {
-		_, th := snooze("m2@silo.test")
+		_, th := snooze("m2@marshmail.test")
 		appendMsg(t, e.other, "INBOX", msg(100, 2, "Re: Message 2", time.Now()), nil, time.Now())
 		e.mgr.Worker(e.a.id).RequestResync("incremental")
 		waitFor(t, 30*time.Second, "thread woken by the reply", func() bool {
 			return e.a.int(`SELECT count(*) FROM snoozes WHERE thread_id = $1`, th) == 0
 		})
-		waitFor(t, 15*time.Second, "m2 back in INBOX", func() bool { return slices.Equal(e.serverFolders("m2@silo.test"), []string{"INBOX"}) })
-		id, th2 := e.thread("m100@silo.test")
+		waitFor(t, 15*time.Second, "m2 back in INBOX", func() bool { return slices.Equal(e.serverFolders("m2@marshmail.test"), []string{"INBOX"}) })
+		id, th2 := e.thread("m100@marshmail.test")
 		if th2 != th || !e.a.labelsOf(id)["INBOX"] {
 			t.Errorf("reply thread %d (want %d), labels %v", th2, th, e.a.labelsOf(id))
 		}
 	})
 
 	t.Run("taken out of Snoozed by another client", func(t *testing.T) {
-		id, th := snooze("m3@silo.test")
+		id, th := snooze("m3@marshmail.test")
 		_, err := e.other.Select("Snoozed", nil).Wait()
 		must(t, err)
-		uid := uidOf(t, e.other, "<m3@silo.test>")
+		uid := uidOf(t, e.other, "<m3@marshmail.test>")
 		if e.other.Caps().Has(imap.CapMove) {
 			_, err = e.other.Move(imap.UIDSetNum(uid), "INBOX").Wait()
 			must(t, err)
@@ -157,7 +157,7 @@ func testSnooze(t *testing.T, p imaptest.Profile) {
 	})
 
 	t.Run("snooze survives a UIDVALIDITY change of Snoozed", func(t *testing.T) {
-		id, th := snooze("m1@silo.test")
+		id, th := snooze("m1@marshmail.test")
 		var uv1 int64
 		must(t, testPool.QueryRow(ctx, `SELECT uidvalidity FROM mailbox_folders WHERE account_id = $1 AND role = 'snoozed'`, e.a.id).Scan(&uv1))
 		e.stop()
@@ -196,7 +196,7 @@ func testSnooze(t *testing.T, p imaptest.Profile) {
 				e.a.int(`SELECT count(*) FROM message_locations l JOIN mailbox_folders f ON f.id = l.folder_id
 					WHERE l.message_id = $1 AND f.role = 'snoozed'`, id) == 1
 		})
-		id2, th2 := e.thread("m1@silo.test")
+		id2, th2 := e.thread("m1@marshmail.test")
 		if id2 != id || th2 != th {
 			t.Fatalf("m1 is a new message after the UIDVALIDITY change: %d/%d -> %d/%d", id, th, id2, th2)
 		}
@@ -209,14 +209,14 @@ func testSnooze(t *testing.T, p imaptest.Profile) {
 			t.Errorf("labels after the UIDVALIDITY change: %v", l)
 		}
 		wakeNow(th)
-		waitFor(t, 15*time.Second, "m1 back in INBOX", func() bool { return slices.Equal(e.serverFolders("m1@silo.test"), []string{"INBOX"}) })
+		waitFor(t, 15*time.Second, "m1 back in INBOX", func() bool { return slices.Equal(e.serverFolders("m1@marshmail.test"), []string{"INBOX"}) })
 	})
 
 	t.Run("undo after the window brings the thread back", func(t *testing.T) {
-		id, th := e.thread("m4@silo.test")
+		id, th := e.thread("m4@marshmail.test")
 		r, err := e.svc.Snooze(ctx, e.a.userID, th, time.Now().Add(time.Hour), "test")
 		must(t, err)
-		waitFor(t, 15*time.Second, "m4 in Snoozed", func() bool { return slices.Equal(e.serverFolders("m4@silo.test"), []string{"Snoozed"}) })
+		waitFor(t, 15*time.Second, "m4 in Snoozed", func() bool { return slices.Equal(e.serverFolders("m4@marshmail.test"), []string{"Snoozed"}) })
 		e.waitNoJobs(10 * time.Second)
 		u, err := e.svc.Undo(ctx, e.a.userID, r.OperationID, "test")
 		must(t, err)
@@ -226,10 +226,10 @@ func testSnooze(t *testing.T, p imaptest.Profile) {
 		if n := e.a.int(`SELECT count(*) FROM snoozes WHERE thread_id = $1`, th); n != 0 {
 			t.Errorf("snoozes after undo = %d", n)
 		}
-		waitFor(t, 15*time.Second, "m4 back in INBOX", func() bool { return slices.Equal(e.serverFolders("m4@silo.test"), []string{"INBOX"}) })
+		waitFor(t, 15*time.Second, "m4 back in INBOX", func() bool { return slices.Equal(e.serverFolders("m4@marshmail.test"), []string{"INBOX"}) })
 		e.waitNoJobs(10 * time.Second)
-		if keywords && hasFlag("m4@silo.test", mail.FlagSnoozed) {
-			t.Errorf("flags after undo: %v", e.serverFlags("m4@silo.test"))
+		if keywords && hasFlag("m4@marshmail.test", mail.FlagSnoozed) {
+			t.Errorf("flags after undo: %v", e.serverFlags("m4@marshmail.test"))
 		}
 		e.reconcile()
 	})

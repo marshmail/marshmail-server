@@ -9,7 +9,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/seclog"
+	"github.com/marshmail/marshmail-server/internal/seclog"
 )
 
 // secNote collects what the security log line of a request needs; handlers

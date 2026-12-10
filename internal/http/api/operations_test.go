@@ -11,9 +11,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 // mailEnv is a logged-in user with an INBOX folder in the mirror (no sync
@@ -62,7 +62,7 @@ func id36(prefix string, id int64) string { return prefix + strconv.FormatInt(id
 
 func TestUndoOperation(t *testing.T) {
 	m := newMailEnv(t)
-	_, threadID := m.ingest(1, "From: a@silo.test\r\nSubject: Hello\r\nMessage-ID: <u1@silo.test>\r\n\r\n")
+	_, threadID := m.ingest(1, "From: a@marshmail.test\r\nSubject: Hello\r\nMessage-ID: <u1@marshmail.test>\r\n\r\n")
 	tid := id36("t_", threadID)
 	archive := func() api.OperationResult {
 		t.Helper()
@@ -77,7 +77,7 @@ func TestUndoOperation(t *testing.T) {
 
 	op := archive()
 	var out api.OperationResult
-	r := serve(m.web, m.as(req{method: "POST", path: "/operations/" + *op.OperationID + "/undo", headers: map[string]string{"X-Silo-Client": "tab-u"}}))
+	r := serve(m.web, m.as(req{method: "POST", path: "/operations/" + *op.OperationID + "/undo", headers: map[string]string{"X-Marshmail-Client": "tab-u"}}))
 	r.json(&out)
 	if r.Code != http.StatusOK || len(out.Threads) != 1 || !slices.Contains(out.Threads[0].LabelIDs, "INBOX") ||
 		slices.Contains(out.Threads[0].LabelIDs, "ARCHIVE") || out.Threads[0].PendingSync {
@@ -103,7 +103,7 @@ func TestUndoOperation(t *testing.T) {
 	undo := func(id, client string) (resp, api.OperationResult) {
 		t.Helper()
 		var out api.OperationResult
-		r := serve(m.web, m.as(req{method: "POST", path: "/operations/" + id + "/undo", headers: map[string]string{"X-Silo-Client": client}}))
+		r := serve(m.web, m.as(req{method: "POST", path: "/operations/" + id + "/undo", headers: map[string]string{"X-Marshmail-Client": client}}))
 		if r.Code == http.StatusOK {
 			r.json(&out)
 		}
@@ -205,7 +205,7 @@ SELECT id, user_id, $2, $2, $2, 1 FROM accounts WHERE id = $1 RETURNING id`, m.a
 	}
 	op = dop
 
-	other := newUserSession(t, m.env, "other-undo@silo.test")
+	other := newUserSession(t, m.env, "other-undo@marshmail.test")
 	r = serve(m.web, req{method: "POST", path: "/operations/" + *op.OperationID + "/undo", cookie: other.cookie, csrf: other.csrf})
 	if r.Code != http.StatusNotFound {
 		t.Errorf("undo of another user's operation: %d %s", r.Code, r.Body)

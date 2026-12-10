@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mail"
 )
 
 // Modify is a label change in the Gmail model on threads or on messages.
@@ -18,7 +18,7 @@ type Modify struct {
 	MessageIDs []int64 // ... or messages
 	Add        []LabelRef
 	Remove     []LabelRef
-	Origin     string // X-Silo-Client, echoed in the events
+	Origin     string // X-Marshmail-Client, echoed in the events
 	// Immediate runs folder moves at once (no undo window) and records no
 	// undoable operation (OperationID stays empty): the actions of filters
 	// (plan 3.11). A job given up still writes operation.failed.
@@ -241,7 +241,7 @@ func uniq(ids []int64) []int64 {
 }
 
 // loadMessages loads the messages with their locations. A copy flagged
-// \Deleted is already gone for Silo (ADR 0006: without UIDPLUS a move leaves
+// \Deleted is already gone for Marshmail (ADR 0006: without UIDPLUS a move leaves
 // the source copy flagged), as in the label derivation and the executor.
 func loadMessages(ctx context.Context, tx pgx.Tx, userID int64, threadIDs, msgIDs []int64) ([]*msgInfo, error) {
 	q := `

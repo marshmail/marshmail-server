@@ -1,6 +1,6 @@
 name: Release
 
-# A tag vX.Y.Z publishes ghcr.io/silopost/silo-server:X.Y.Z, :X.Y and :latest
+# A tag vX.Y.Z publishes ghcr.io/marshmail/marshmail-server:X.Y.Z, :X.Y and :latest
 # (multi-arch). Pushes to main publish :edge from ci.yml.
 on:
   push:
@@ -31,7 +31,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/silopost/silo-server
+          images: ghcr.io/marshmail/marshmail-server
           # flavor latest=auto (the default) adds :latest for tags without a
           # prerelease suffix; prereleases get only {{version}}.
           tags: |

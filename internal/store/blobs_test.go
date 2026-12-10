@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
 )
 
 func TestBlobRefCounting(t *testing.T) {

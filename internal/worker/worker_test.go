@@ -12,9 +12,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/store"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
+	"github.com/marshmail/marshmail-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
 )
 
 func newPool(t *testing.T) *pgxpool.Pool {

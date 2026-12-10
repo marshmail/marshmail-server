@@ -236,15 +236,15 @@ WHERE l.folder_id = $1 AND l.uid = ANY($2)`, folderID, uids)
 		out := IngestedMessage{UID: m.UID}
 		var msgID, threadID int64
 		matched := false
-		// A copy of a draft saved by Silo belongs to the local draft (plan 3.8).
-		draftMsg, err := draftMessage(ctx, db, accountID, ph.SiloDraftID)
+		// A copy of a draft saved by Marshmail belongs to the local draft (plan 3.8).
+		draftMsg, err := draftMessage(ctx, db, accountID, ph.MarshmailDraftID)
 		if err != nil {
 			return nil, err
 		}
-		// A copy in Sent of a message sent by Silo (APPENDed by Silo, or
+		// A copy in Sent of a message sent by Marshmail (APPENDed by Marshmail, or
 		// saved by the server itself) belongs to the local message (plan 3.9);
 		// so does the old copy of its draft in Drafts until it is removed.
-		if draftMsg == 0 && !ph.SyntheticID && (folder.role == "sent" || folder.role == "drafts" && ph.SiloDraftID != "") {
+		if draftMsg == 0 && !ph.SyntheticID && (folder.role == "sent" || folder.role == "drafts" && ph.MarshmailDraftID != "") {
 			if draftMsg, err = sentMessage(ctx, db, accountID, ph.MessageID); err != nil {
 				return nil, err
 			}
@@ -407,7 +407,7 @@ func threadsOfMessages(ctx context.Context, db DB, msgIDs []int64) ([]int64, err
 
 // matchMessage is the Matcher of plan 3.5.6 (the existing-location key was
 // handled by the caller): KnownMessageID (also the local draft named by
-// X-Silo-Draft-Id), EmailID, dedupe_key.
+// X-Marshmail-Draft-Id), EmailID, dedupe_key.
 func matchMessage(ctx context.Context, db DB, accountID int64, m FetchedMessage, dedupe string) (int64, bool, Outcome, error) {
 	var id int64
 	var orphaned, located bool
@@ -445,13 +445,13 @@ func matchMessage(ctx context.Context, db DB, accountID int64, m FetchedMessage,
 	return id, true, OutcomeAttached, nil
 }
 
-// draftMessage returns the local draft whose X-Silo-Draft-Id is id (0 if none).
+// draftMessage returns the local draft whose X-Marshmail-Draft-Id is id (0 if none).
 func draftMessage(ctx context.Context, db DB, accountID int64, id string) (int64, error) {
 	if id == "" {
 		return 0, nil
 	}
 	var msgID int64
-	err := db.QueryRow(ctx, `SELECT message_id FROM drafts WHERE account_id = $1 AND silo_draft_id = $2`, accountID, id).Scan(&msgID)
+	err := db.QueryRow(ctx, `SELECT message_id FROM drafts WHERE account_id = $1 AND marshmail_draft_id = $2`, accountID, id).Scan(&msgID)
 	if err == pgx.ErrNoRows {
 		return 0, nil
 	}
@@ -461,7 +461,7 @@ func draftMessage(ctx context.Context, db DB, accountID int64, id string) (int64
 	return msgID, nil
 }
 
-// sentMessage returns the local message sent by Silo with this Message-ID
+// sentMessage returns the local message sent by Marshmail with this Message-ID
 // (0 if none).
 func sentMessage(ctx context.Context, db DB, accountID int64, msgIDHdr string) (int64, error) {
 	var msgID int64

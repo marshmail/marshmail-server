@@ -12,16 +12,16 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
 )
 
 // Names fixed by the API contract (plan 3.15, 5).
 const (
 	// SessionCookie is the cookie that carries the session token.
-	SessionCookie = "silo_session"
+	SessionCookie = "marshmail_session"
 	// CSRFHeader must carry the session csrfToken on mutating requests.
-	CSRFHeader = "X-Silo-CSRF"
+	CSRFHeader = "X-Marshmail-CSRF"
 )
 
 type ctxKey struct{}
@@ -51,7 +51,7 @@ func isSafeMethod(m string) bool {
 }
 
 // originAllowed rejects requests that a browser marks as cross-site, or whose
-// Origin is neither SILO_PUBLIC_URL nor the host being served. Requests without
+// Origin is neither MARSHMAIL_PUBLIC_URL nor the host being served. Requests without
 // Origin and Sec-Fetch-Site (non-browser clients) pass: they carry no ambient
 // cookies an attacker could ride on.
 func (d *deps) originAllowed(ctx huma.Context) bool {

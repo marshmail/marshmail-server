@@ -7,12 +7,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
-	"github.com/silopost/silo-server/internal/totp"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/totp"
 )
 
 // TOTPIssuer is the issuer shown by authenticator apps.
-const TOTPIssuer = "Silo"
+const TOTPIssuer = "Marshmail"
 
 // TOTP errors.
 var (

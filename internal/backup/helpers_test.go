@@ -20,20 +20,20 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/backup"
-	"github.com/silopost/silo-server/internal/blob"
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/filters"
-	"github.com/silopost/silo-server/internal/imapx"
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/ops"
-	"github.com/silopost/silo-server/internal/secrets"
-	"github.com/silopost/silo-server/internal/store"
-	silosync "github.com/silopost/silo-server/internal/sync"
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/backup"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/filters"
+	"github.com/marshmail/marshmail-server/internal/imapx"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/store"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 var testKey = bytes.Repeat([]byte("k"), 32)
@@ -75,7 +75,7 @@ type stack struct {
 	flt   *filters.Service
 	dr    *drafts.Service
 	view  *mailview.View
-	sync  *silosync.Service
+	sync  *marshmailsync.Service
 	stop  func()
 }
 
@@ -93,9 +93,9 @@ func startStack(t *testing.T, pool *pgxpool.Pool, blobs blob.BlobStore) *stack {
 	ring := keyring(t)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	jobs := worker.New(worker.Options{Pool: pool, Logger: logger, Concurrency: 4, PollInterval: 100 * time.Millisecond})
-	mgr := silosync.NewManager(silosync.Deps{
+	mgr := marshmailsync.NewManager(marshmailsync.Deps{
 		Pool: pool, Keys: ring, Blobs: blobs, Logger: logger,
-		Settings: silosync.Settings{MaxConnections: 3, InitialConcurrency: 2, PollInterval: time.Minute, BackfillRate: 50 << 20,
+		Settings: marshmailsync.Settings{MaxConnections: 3, InitialConcurrency: 2, PollInterval: time.Minute, BackfillRate: 50 << 20,
 			MaxMessageBytes: 50 << 20, InsecureTLS: true},
 		Backoff: []time.Duration{100 * time.Millisecond, 200 * time.Millisecond},
 	})
@@ -122,7 +122,7 @@ func startStack(t *testing.T, pool *pgxpool.Pool, blobs blob.BlobStore) *stack {
 	go func() { _ = mgr.Run(ctx); done <- struct{}{} }()
 	var once stdsync.Once
 	s := &stack{t: t, pool: pool, ring: ring, blobs: blobs, ops: opsSvc, flt: flt, dr: dr, view: view,
-		sync: silosync.NewService(pool)}
+		sync: marshmailsync.NewService(pool)}
 	s.stop = func() {
 		once.Do(func() {
 			cancel()
@@ -174,7 +174,7 @@ INSERT INTO users (email, display_name) VALUES ($1, $2) ON CONFLICT (email) DO U
 		}
 		if err := tx.QueryRow(ctx, `
 INSERT INTO accounts (user_id, email, display_name, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, username, secret_enc, sent_append)
-VALUES ($1, $2, 'Konto', $3, $4, 'none', $3, 2525, 'none', $5, '\x', true) RETURNING id`, userID, user+"@silo.test", host, port, user).
+VALUES ($1, $2, 'Konto', $3, $4, 'none', $3, 2525, 'none', $5, '\x', true) RETURNING id`, userID, user+"@marshmail.test", host, port, user).
 			Scan(&accountID); err != nil {
 			return err
 		}
@@ -304,7 +304,7 @@ func imapUser(t *testing.T, addr, user, pass string) *imapclient.Client {
 func appendMsg(t *testing.T, c *imapclient.Client, folder, msgID, subject, inReplyTo string, age time.Duration) {
 	t.Helper()
 	date := time.Now().Add(-age).Truncate(time.Second)
-	hdr := fmt.Sprintf("From: Ala <ala@example.com>\r\nTo: silo@silo.test\r\nSubject: %s\r\nMessage-ID: <%s>\r\nDate: %s\r\n",
+	hdr := fmt.Sprintf("From: Ala <ala@example.com>\r\nTo: marshmail@marshmail.test\r\nSubject: %s\r\nMessage-ID: <%s>\r\nDate: %s\r\n",
 		subject, msgID, date.Format(time.RFC1123Z))
 	if inReplyTo != "" {
 		hdr += fmt.Sprintf("In-Reply-To: <%s>\r\nReferences: <%s>\r\n", inReplyTo, inReplyTo)

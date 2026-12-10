@@ -11,7 +11,7 @@ import (
 )
 
 // Rebuilding the cache of an account (plan 3.3, POST /accounts/{id}/resync
-// {mode: rebuild}, silo-server rebuild-cache): everything that Silo mirrors
+// {mode: rebuild}, marshmail-server rebuild-cache): everything that Marshmail mirrors
 // from the server is dropped and the initial sync runs from scratch. The
 // server is the source of truth for messages, folders, flags and the user
 // labels written as IMAP keywords, so those come back on their own; what the
@@ -21,7 +21,7 @@ import (
 // Kept as they are: labels (names, colours, tree, keywords), filters,
 // search_history, contacts, settings, mailbox_folders (their sync state is
 // reset), and the local messages of drafts and outbound (with their threads):
-// the matcher re-attaches them to their server copies (X-Silo-Draft-Id,
+// the matcher re-attaches them to their server copies (X-Marshmail-Draft-Id,
 // Message-ID of a sent message). Carried over: snoozes, assignments of user
 // labels that are local only (no keyword, or local in the folder of the
 // message), and the message a draft replies to. Lost: the undo of operations

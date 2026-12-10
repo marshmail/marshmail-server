@@ -52,7 +52,7 @@ type Service struct {
 	undoWindow time.Duration
 }
 
-// NewService returns a Service. undoWindow is SILO_UNDO_WINDOW: the delay of
+// NewService returns a Service. undoWindow is MARSHMAIL_UNDO_WINDOW: the delay of
 // folder operations.
 func NewService(pool *pgxpool.Pool, undoWindow time.Duration) *Service {
 	return &Service{pool: pool, undoWindow: undoWindow}

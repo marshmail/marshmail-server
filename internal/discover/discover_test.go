@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/netx"
+	"github.com/marshmail/marshmail-server/internal/netx"
 )
 
 // Public (TEST-NET-3) addresses the fake DNS hands out; the fake network
@@ -509,7 +509,7 @@ func TestProviderAndDefault(t *testing.T) {
 			t.Errorf("ProviderOf(%s) = %s, want %s", host, got, want)
 		}
 	}
-	r, err := Default("jan@silo.test", Server{"mail.silo.test", 993, TLSImplicit}, Server{"mail.silo.test", 587, TLSStartTLS}, LoginLocalpart)
+	r, err := Default("jan@marshmail.test", Server{"mail.marshmail.test", 993, TLSImplicit}, Server{"mail.marshmail.test", 587, TLSStartTLS}, LoginLocalpart)
 	if err != nil || r.Source != SourceDefault || r.Username != "jan" || r.LoginFormat != LoginLocalpart || r.IMAP == nil || r.SMTP.Port != 587 {
 		t.Fatalf("Default = %+v, %v", r, err)
 	}

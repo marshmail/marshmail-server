@@ -9,9 +9,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/discover"
-	"github.com/silopost/silo-server/internal/ratelimit"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/discover"
+	"github.com/marshmail/marshmail-server/internal/ratelimit"
 )
 
 // Discoverer finds the server settings of an address (*discover.Discoverer).
@@ -25,7 +25,7 @@ type DiscoveryOptions struct {
 	// (Options.AllowCustomServers or mode local); a zero discover.Discoverer
 	// when nil.
 	Discoverer Discoverer
-	// DefaultIMAP, DefaultSMTP and DefaultLoginFormat (SILO_DEFAULT_*) answer
+	// DefaultIMAP, DefaultSMTP and DefaultLoginFormat (MARSHMAIL_DEFAULT_*) answer
 	// without any network access when only the default servers may be used.
 	DefaultIMAP, DefaultSMTP discover.Server
 	DefaultLoginFormat       string
@@ -137,7 +137,7 @@ func (d *deps) registerDiscover(a huma.API, o Options) {
 			"names checked by a TLS handshake (no login), within 8 s. The response is 200 even when nothing is " +
 			"found (`imap` and `smtp` null, reasons in `sources`). `params` plus a password is a ConnectionParams " +
 			"body for POST /accounts/test. When the instance only allows its default servers " +
-			"(SILO_ALLOW_CUSTOM_SERVERS=false in mode imap) it answers with them at once (`source: default`) " +
+			"(MARSHMAIL_ALLOW_CUSTOM_SERVERS=false in mode imap) it answers with them at once (`source: default`) " +
 			"without contacting anything. Limited per user (10 per minute): 429 rate_limited.",
 		Errors: []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests},
 	}), func(ctx context.Context, in *struct{ Body DiscoverRequest }) (*discoveryOutput, error) {

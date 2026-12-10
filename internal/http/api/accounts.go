@@ -7,8 +7,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/accounts"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/accounts"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
 )
 
 // Account is a mail account with its sync state. Secrets are never returned.
@@ -16,9 +16,9 @@ type Account struct {
 	ID          string     `json:"id" example:"acc_1"`
 	Email       string     `json:"email"`
 	DisplayName string     `json:"displayName"`
-	Position    int        `json:"position" doc:"Order of the account among the user's accounts (0 first); account lists are sorted by it. silo-web maps /u/<n> to the n-th account."`
+	Position    int        `json:"position" doc:"Order of the account among the user's accounts (0 first); account lists are sorted by it. marshmail-web maps /u/<n> to the n-th account."`
 	Provider    string     `json:"provider" enum:"generic,gmail,microsoft"`
-	AuthType    string     `json:"authType" enum:"password,xoauth2" doc:"How Silo signs in to the servers: the stored password, or OAuth2 (XOAUTH2; re-authorize with POST /oauth/{provider}/start and accountId after auth_failed)."`
+	AuthType    string     `json:"authType" enum:"password,xoauth2" doc:"How Marshmail signs in to the servers: the stored password, or OAuth2 (XOAUTH2; re-authorize with POST /oauth/{provider}/start and accountId after auth_failed)."`
 	Username    string     `json:"username"`
 	IMAPHost    string     `json:"imapHost"`
 	IMAPPort    int        `json:"imapPort"`
@@ -26,7 +26,7 @@ type Account struct {
 	SMTPHost    string     `json:"smtpHost"`
 	SMTPPort    int        `json:"smtpPort"`
 	SMTPTLS     string     `json:"smtpTls" enum:"implicit,starttls,none"`
-	SentAppend  bool       `json:"sentAppend" doc:"Whether Silo copies sent messages to the Sent folder itself (servers that do not)."`
+	SentAppend  bool       `json:"sentAppend" doc:"Whether Marshmail copies sent messages to the Sent folder itself (servers that do not)."`
 	State       string     `json:"state" enum:"connecting,discovering,initial_sync,live,backoff,auth_failed,disabled" doc:"Sync state; backoff means the mail server is unreachable."`
 	Error       *string    `json:"error"`
 	LastSyncAt  *time.Time `json:"lastSyncAt"`
@@ -181,7 +181,7 @@ func (d *deps) registerAccounts(a huma.API) {
 
 	huma.Register(a, d.secured(huma.Operation{
 		OperationID: "deleteAccount", Method: http.MethodDelete, Path: "/accounts/{id}", Tags: []string{"accounts"},
-		Summary:       "Remove an account from Silo",
+		Summary:       "Remove an account from Marshmail",
 		Description:   "Deletes the account and everything cached for it. The mail server is not touched.",
 		DefaultStatus: http.StatusNoContent,
 		Errors:        errs(http.StatusNotFound),

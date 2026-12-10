@@ -15,13 +15,17 @@ import (
 	gomail "github.com/emersion/go-message/mail"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/blob"
 )
 
-// HeaderSiloDraftID names the copy of a draft in the server's Drafts folder
-// (plan 3.8): its value is drafts.silo_draft_id, so that sync recognises the
+// HeaderMarshmailDraftID names the copy of a draft in the server's Drafts folder
+// (plan 3.8): its value is drafts.marshmail_draft_id, so that sync recognises the
 // copy as the local draft instead of creating a duplicate.
-const HeaderSiloDraftID = "X-Silo-Draft-Id"
+const HeaderMarshmailDraftID = "X-Marshmail-Draft-Id"
+
+// HeaderLegacyDraftID is the same header under the former name Silopost: copies
+// of drafts saved before the rename carry it and stay recognised as local drafts.
+const HeaderLegacyDraftID = "X-Silo-Draft-Id"
 
 // ErrNoDraft means the message is not a local draft (no drafts row).
 var ErrNoDraft = errors.New("mail: not a draft")
@@ -40,11 +44,11 @@ type DraftFields struct {
 type NewDraft struct {
 	AccountID, UserID int64
 	// ThreadID is the thread of a reply; 0 starts a new thread.
-	ThreadID     int64
-	MessageIDHdr string // Message-ID without <>
-	SiloDraftID  string
-	InReplyTo    string   // Message-ID of the replied message (without <>), "" if none
-	Refs         []string // References of the reply: the original's references and its id
+	ThreadID         int64
+	MessageIDHdr     string // Message-ID without <>
+	MarshmailDraftID string
+	InReplyTo        string   // Message-ID of the replied message (without <>), "" if none
+	Refs             []string // References of the reply: the original's references and its id
 	DraftFields
 }
 
@@ -76,7 +80,7 @@ INSERT INTO messages (user_id, account_id, thread_id, message_id_hdr, dedupe_key
   subject, subject_norm, reply_prefix, snippet, body_text, has_attachments, has_html, is_unread)
 VALUES ($1,$2,$3,$4,$5,$6,'local',$7,now(),$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,true,false)
 RETURNING id`,
-		d.UserID, d.AccountID, threadID, d.MessageIDHdr, "draft:"+d.SiloDraftID, nullStr(d.InReplyTo),
+		d.UserID, d.AccountID, threadID, d.MessageIDHdr, "draft:"+d.MarshmailDraftID, nullStr(d.InReplyTo),
 		int64(len(d.BodyHTML)), d.From.Email, d.From.Name, displayAddr(d.From), addrJSON(d.To), addrJSON(d.Cc), addrJSON(d.Bcc),
 		joinAddrs(d.To, d.Cc, d.Bcc), d.Subject, subjNorm, prefix, snippet, text, d.HasAttachments).Scan(&msgID)
 	if err != nil {
@@ -139,9 +143,9 @@ func DeleteMessages(ctx context.Context, db DB, accountID int64, msgIDs []int64,
 
 // DraftMIME is the RFC 5322 form of the current version of a draft.
 type DraftMIME struct {
-	Raw         []byte
-	Version     int32
-	SiloDraftID string
+	Raw              []byte
+	Version          int32
+	MarshmailDraftID string
 	// MessageID is the Message-ID (without <>).
 	MessageID   string
 	From        Address
@@ -167,7 +171,7 @@ func (d *DraftMIME) Recipients() []string {
 // multipart/alternative text+html, in multipart/related with the inline
 // pictures its HTML shows (cid:), in multipart/mixed with the other
 // attachments pinned to the draft; From the account, the draft's Message-ID,
-// In-Reply-To/References of a reply, X-Silo-Draft-Id. Bcc stays in the
+// In-Reply-To/References of a reply, X-Marshmail-Draft-Id. Bcc stays in the
 // draft; BuildSendMIME removes it. ErrNoDraft when the message has no drafts row.
 func BuildDraftMIME(ctx context.Context, db DB, store blob.BlobStore, messageID int64) (*DraftMIME, error) {
 	return buildDraftMIME(ctx, db, store, messageID, time.Time{})
@@ -175,7 +179,7 @@ func BuildDraftMIME(ctx context.Context, db DB, store blob.BlobStore, messageID 
 
 // BuildSendMIME builds the message that is sent (plan 3.9 step 1): the draft
 // as BuildDraftMIME has it, dated date, without the Bcc header and without
-// X-Silo-Draft-Id (Bcc recipients are only in the envelope: Recipients).
+// X-Marshmail-Draft-Id (Bcc recipients are only in the envelope: Recipients).
 func BuildSendMIME(ctx context.Context, db DB, store blob.BlobStore, messageID int64, date time.Time) (*DraftMIME, error) {
 	return buildDraftMIME(ctx, db, store, messageID, date)
 }
@@ -194,11 +198,11 @@ func buildDraftMIME(ctx context.Context, db DB, store blob.BlobStore, messageID 
 		refs               []string
 	)
 	err := db.QueryRow(ctx, `
-SELECT d.silo_draft_id, d.version, d.to_addrs, d.cc_addrs, d.bcc_addrs, d.subject, d.body_html, d.updated_at,
+SELECT d.marshmail_draft_id, d.version, d.to_addrs, d.cc_addrs, d.bcc_addrs, d.subject, d.body_html, d.updated_at,
        m.message_id_hdr, m.in_reply_to_hdr, a.email::text, a.display_name,
        COALESCE((SELECT array_agg(r.ref_message_id_hdr ORDER BY r.position) FROM message_references r WHERE r.message_id = m.id), '{}')
 FROM drafts d JOIN messages m ON m.id = d.message_id JOIN accounts a ON a.id = d.account_id
-WHERE d.message_id = $1`, messageID).Scan(&out.SiloDraftID, &out.Version, &to, &cc, &bcc, &subject, &html, &updated,
+WHERE d.message_id = $1`, messageID).Scan(&out.MarshmailDraftID, &out.Version, &to, &cc, &bcc, &subject, &html, &updated,
 		&msgIDHdr, &inReplyTo, &fromAddr, &fromName, &refs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNoDraft
@@ -266,7 +270,7 @@ WHERE message_id = $1 AND blob_sha256 IS NOT NULL ORDER BY id`, messageID)
 		h.SetMsgIDList("References", refs)
 	}
 	if !sending {
-		h.Set(HeaderSiloDraftID, out.SiloDraftID)
+		h.Set(HeaderMarshmailDraftID, out.MarshmailDraftID)
 	}
 	h.Set("MIME-Version", "1.0")
 

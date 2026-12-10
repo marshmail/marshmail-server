@@ -2,7 +2,7 @@ package imapx_test
 
 // Phase 1 spike: what github.com/emersion/go-imap/v2 (v2.0.0-beta.8) gives us
 // against a real Dovecot 2.4.5, and what imapx has to add. Findings are
-// logged (run with -v) and condensed in silo/docs/adr/0006-go-imap-v2-spike.md.
+// logged (run with -v) and condensed in marshmail/docs/adr/0006-go-imap-v2-spike.md.
 // Assertions pin the facts the ADR relies on, so a library upgrade that changes
 // them fails here first.
 
@@ -20,8 +20,8 @@ import (
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 
-	"github.com/silopost/silo-server/internal/imapx"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/imapx"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 type spikeConn struct {
@@ -50,7 +50,7 @@ func connect(t *testing.T, addr, user, pass string, h *imapclient.UnilateralData
 }
 
 func rfc822(subject string) []byte {
-	return fmt.Appendf(nil, "From: a@silo.test\r\nTo: silo@silo.test\r\nSubject: %s\r\nMessage-ID: <%s@silo.test>\r\nDate: Mon, 02 Jan 2006 15:04:05 +0000\r\n\r\nbody of %s\r\n", subject, strings.ReplaceAll(subject, " ", "-"), subject)
+	return fmt.Appendf(nil, "From: a@marshmail.test\r\nTo: marshmail@marshmail.test\r\nSubject: %s\r\nMessage-ID: <%s@marshmail.test>\r\nDate: Mon, 02 Jan 2006 15:04:05 +0000\r\n\r\nbody of %s\r\n", subject, strings.ReplaceAll(subject, " ", "-"), subject)
 }
 
 func (s *spikeConn) append(t *testing.T, mailbox, subject string, flags []imap.Flag, when time.Time) *imap.AppendData {
@@ -266,7 +266,7 @@ func TestSpikeFull(t *testing.T) {
 
 	t.Run("keywords", func(t *testing.T) {
 		set := imap.UIDSetNum(inboxUIDs[0], inboxUIDs[1])
-		fcmd := s.c.Store(set, &imap.StoreFlags{Op: imap.StoreFlagsAdd, Flags: []imap.Flag{"$SiloSnoozed", "Praca"}}, nil)
+		fcmd := s.c.Store(set, &imap.StoreFlags{Op: imap.StoreFlagsAdd, Flags: []imap.Flag{"$MarshmailSnoozed", "Praca"}}, nil)
 		msgs, err := fcmd.Collect()
 		if err != nil {
 			t.Fatal(err)
@@ -275,7 +275,7 @@ func TestSpikeFull(t *testing.T) {
 			t.Logf("  STORE +FLAGS reply uid=%d flags=%v", m.UID, m.Flags)
 		}
 		got, _ := s.c.Fetch(imap.UIDSetNum(inboxUIDs[0]), &imap.FetchOptions{UID: true, Flags: true}).Collect()
-		if !slices.Contains(got[0].Flags, "$SiloSnoozed") || !slices.Contains(got[0].Flags, "Praca") {
+		if !slices.Contains(got[0].Flags, "$MarshmailSnoozed") || !slices.Contains(got[0].Flags, "Praca") {
 			t.Errorf("keywords not stored: %v", got[0].Flags)
 		}
 		// Keyword case: IMAP keywords are case-insensitive, servers keep the first spelling.

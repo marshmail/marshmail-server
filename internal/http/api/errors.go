@@ -9,9 +9,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/accounts"
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/search"
+	"github.com/marshmail/marshmail-server/internal/accounts"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/search"
 )
 
 // Stable machine-readable error codes (plan 5.3). The frontend branches on these.
@@ -44,9 +44,9 @@ const (
 	CodeInternal             = "internal_error"
 )
 
-const errorTypeBase = "https://silo.dev/errors/"
+const errorTypeBase = "https://marshmail.dev/errors/"
 
-// Problem is the RFC 9457 error body (application/problem+json) with Silo's
+// Problem is the RFC 9457 error body (application/problem+json) with Marshmail's
 // stable `code`. It replaces huma's default error model.
 type Problem struct {
 	Type   string               `json:"type,omitempty" format:"uri" doc:"URI identifying the error type."`
@@ -57,7 +57,7 @@ type Problem struct {
 	Errors []*huma.ErrorDetail  `json:"errors,omitempty" doc:"Individual validation errors."`
 	Test   *accounts.TestResult `json:"test,omitempty" doc:"Per-step result, present for account_test_failed."`
 	// Extension members of single codes (RFC 9457 section 3.2); absent elsewhere.
-	Limit          *int64      `json:"limit,omitempty" doc:"upload_too_large, message_too_large: the limit in bytes (SILO_MAX_ATTACHMENT_BYTES)."`
+	Limit          *int64      `json:"limit,omitempty" doc:"upload_too_large, message_too_large: the limit in bytes (MARSHMAIL_MAX_ATTACHMENT_BYTES)."`
 	Size           *int64      `json:"size,omitempty" doc:"upload_too_large, message_too_large: size in bytes of what was refused (for an upload: the request's Content-Length when sent, including the multipart framing)."`
 	CurrentVersion *int32      `json:"currentVersion,omitempty" doc:"draft_version_conflict: the version saved meanwhile."`
 	Current        *Draft      `json:"current,omitempty" doc:"draft_version_conflict: the draft as saved meanwhile (as GET /drafts/{id}), so that the client needs no extra request."`

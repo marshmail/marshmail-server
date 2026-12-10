@@ -19,7 +19,7 @@ const (
 
 type eventBuf struct {
 	userID   int64
-	origin   string // X-Silo-Client of the request that caused the events
+	origin   string // X-Marshmail-Client of the request that caused the events
 	types    []string
 	payloads []string
 }
@@ -168,7 +168,7 @@ const EventOperationFailed = "operation.failed"
 // RefreshMessages re-derives the labels of messages of one account (server
 // state + pending operations), recomputes their threads and writes
 // thread.updated (with pendingSync) and label.counts, in the caller's
-// transaction. origin (X-Silo-Client) is echoed in the events. The ops
+// transaction. origin (X-Marshmail-Client) is echoed in the events. The ops
 // package calls it after enqueueing, executing or cancelling operations.
 func RefreshMessages(ctx context.Context, db DB, accountID int64, msgIDs []int64, origin string) ([]int64, error) {
 	msgIDs = uniqueSorted(msgIDs)

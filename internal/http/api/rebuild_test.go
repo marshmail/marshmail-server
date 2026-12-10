@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 // TestResyncRebuild: POST /accounts/{id}/resync {mode: rebuild} drops the
@@ -19,7 +19,7 @@ func TestResyncRebuild(t *testing.T) {
 	addr := net.JoinHostPort(s.cfg.DefaultIMAPHost, strconv.Itoa(s.cfg.DefaultIMAPPort))
 	c := imapUser(t, addr, imaptest.User, imaptest.Pass)
 	for i := range 3 {
-		appendMsg(t, c, "INBOX", "rb"+strconv.Itoa(i)+"@a.test", "Ala <ala@a.test>", "silo@silo.test", "Odbudowa "+strconv.Itoa(i))
+		appendMsg(t, c, "INBOX", "rb"+strconv.Itoa(i)+"@a.test", "Ala <ala@a.test>", "marshmail@marshmail.test", "Odbudowa "+strconv.Itoa(i))
 	}
 	l := s.login(s.h, imaptest.User, imaptest.Pass)
 	accs := s.waitLive(t, l, 1)

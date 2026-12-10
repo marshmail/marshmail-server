@@ -37,10 +37,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/blob"
-	"github.com/silopost/silo-server/internal/secrets"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // Account sync states (accounts.sync_state, plan 3.5.2). "syncing" from the
@@ -112,22 +112,22 @@ var DefaultBackoff = []time.Duration{5 * time.Second, 15 * time.Second, time.Min
 
 // Settings are the engine parameters from internal/config.
 type Settings struct {
-	MaxConnections     int           // SILO_SYNC_MAX_CONNECTIONS_PER_ACCOUNT (>= 2: sync + idle)
-	InitialConcurrency int           // SILO_SYNC_INITIAL_CONCURRENCY
-	PollInterval       time.Duration // SILO_SYNC_POLL_INTERVAL
-	BackfillRate       int64         // SILO_SYNC_BACKFILL_RATE, bytes per second
-	MaxMessageBytes    int64         // SILO_MIRROR_MAX_MESSAGE_BYTES
-	QuotaPerAccount    int64         // SILO_MIRROR_QUOTA_PER_ACCOUNT, 0 = unlimited
-	InsecureTLS        bool          // SILO_ALLOW_INSECURE_TRANSPORT: skip certificate checks
+	MaxConnections     int           // MARSHMAIL_SYNC_MAX_CONNECTIONS_PER_ACCOUNT (>= 2: sync + idle)
+	InitialConcurrency int           // MARSHMAIL_SYNC_INITIAL_CONCURRENCY
+	PollInterval       time.Duration // MARSHMAIL_SYNC_POLL_INTERVAL
+	BackfillRate       int64         // MARSHMAIL_SYNC_BACKFILL_RATE, bytes per second
+	MaxMessageBytes    int64         // MARSHMAIL_MIRROR_MAX_MESSAGE_BYTES
+	QuotaPerAccount    int64         // MARSHMAIL_MIRROR_QUOTA_PER_ACCOUNT, 0 = unlimited
+	InsecureTLS        bool          // MARSHMAIL_ALLOW_INSECURE_TRANSPORT: skip certificate checks
 	// KeywordFolderLimit is the number of distinct keywords a folder can
-	// keep (SILO_SYNC_KEYWORD_FOLDER_LIMIT; 0 = default 26, the Dovecot maildir
+	// keep (MARSHMAIL_SYNC_KEYWORD_FOLDER_LIMIT; 0 = default 26, the Dovecot maildir
 	// limit; < 0 = no limit). A label keyword that would exceed it is not
 	// stored: the label is local in that folder (plan 3.7).
 	KeywordFolderLimit int
 	// DialContext opens the IMAP connections (the anti-SSRF dialer of netx);
 	// net.Dialer when nil.
 	DialContext func(ctx context.Context, network, addr string) (net.Conn, error)
-	// Push (SILO_PUSH_ENABLED): new INBOX messages found by the incremental
+	// Push (MARSHMAIL_PUSH_ENABLED): new INBOX messages found by the incremental
 	// sync queue push.notify (mail.IngestOptions.Notify).
 	Push bool
 }

@@ -1,4 +1,4 @@
-// Package backup exports and imports the metadata of a Silo instance (plan
+// Package backup exports and imports the metadata of a Marshmail instance (plan
 // 3.3: what Postgres is the source of truth for). The cache rebuild of an
 // account is the sync engine's (phase 4, mail.WipeCache).
 //
@@ -21,8 +21,12 @@ import (
 	"time"
 )
 
-// Format identifies a Silo metadata export.
-const Format = "silo-metadata"
+// Format identifies a Marshmail metadata export.
+const Format = "marshmail-metadata"
+
+// legacyFormat identifies an export made by Silopost, this project's former
+// name; such backups are still imported.
+const legacyFormat = "silo-metadata"
 
 // Version is the version of the document layout. Additive changes (new
 // sections, new optional fields) keep it; a change an older importer would
@@ -63,19 +67,27 @@ type Header struct {
 }
 
 // Sealed secrets (account passwords, TOTP secrets) stay encrypted with
-// SILO_SECRET_KEY. The ciphertext in the database is bound to the row id
+// MARSHMAIL_SECRET_KEY. The ciphertext in the database is bound to the row id
 // (AES-GCM additional data), which an import cannot keep, so the export
 // re-seals each secret with the additional data below, made of the stable
-// keys. Importing therefore needs the same SILO_SECRET_KEY (or it as
-// SILO_SECRET_KEY_PREVIOUS); the importer re-seals with the new row ids.
+// keys. Importing therefore needs the same MARSHMAIL_SECRET_KEY (or it as
+// MARSHMAIL_SECRET_KEY_PREVIOUS); the importer re-seals with the new row ids.
 
-// AccountAAD is the additional data of Account.SecretEnc.
-func AccountAAD(r AccountRef) []byte {
-	return []byte("silo-export/account/" + r.User + "/" + r.IMAPHost + "/" + r.Username)
+// aadPrefix starts the additional data of the secrets of an export in format.
+func aadPrefix(format string) string {
+	if format == legacyFormat {
+		return "silo-export/" // the prefix Silopost sealed its exports with
+	}
+	return "marshmail-export/"
 }
 
-// TOTPAAD is the additional data of User.TOTPSecretEnc.
-func TOTPAAD(email string) []byte { return []byte("silo-export/totp/" + email) }
+// AccountAAD is the additional data of Account.SecretEnc in an export in format.
+func AccountAAD(format string, r AccountRef) []byte {
+	return []byte(aadPrefix(format) + "account/" + r.User + "/" + r.IMAPHost + "/" + r.Username)
+}
+
+// TOTPAAD is the additional data of User.TOTPSecretEnc in an export in format.
+func TOTPAAD(format, email string) []byte { return []byte(aadPrefix(format) + "totp/" + email) }
 
 // User is one row of users.
 type User struct {
@@ -221,11 +233,14 @@ type Attachment struct {
 // Draft is a drafts row with its local message (plan 3.8). Messages queued
 // for sending are drafts too (Outbound refers to them).
 type Draft struct {
-	Account      AccountRef `json:"account"`
-	SiloDraftID  string     `json:"siloDraftId"`
-	MessageIDHdr string     `json:"messageIdHdr"`
-	InReplyTo    *string    `json:"inReplyTo,omitempty"` // In-Reply-To of the message
-	References   []string   `json:"references"`
+	Account          AccountRef `json:"account"`
+	MarshmailDraftID string     `json:"marshmailDraftId"`
+	// LegacyDraftID is the same key in exports made by Silopost (the former
+	// name); the importer moves it to MarshmailDraftID. Never exported.
+	LegacyDraftID string   `json:"siloDraftId,omitempty"`
+	MessageIDHdr  string   `json:"messageIdHdr"`
+	InReplyTo     *string  `json:"inReplyTo,omitempty"` // In-Reply-To of the message
+	References    []string `json:"references"`
 	// ReplyToMessageIDHdr is the Message-ID of drafts.in_reply_to_message_id.
 	ReplyToMessageIDHdr *string         `json:"replyToMessageIdHdr,omitempty"`
 	FromEmail           string          `json:"fromEmail"`
@@ -248,8 +263,11 @@ type Draft struct {
 
 // Outbound is a message waiting to be sent (status queued or sending).
 type Outbound struct {
-	Account     AccountRef `json:"account"`
-	SiloDraftID string     `json:"siloDraftId"`
-	SendAt      time.Time  `json:"sendAt"`
-	Attempts    int32      `json:"attempts"`
+	Account          AccountRef `json:"account"`
+	MarshmailDraftID string     `json:"marshmailDraftId"`
+	// LegacyDraftID is the same key in exports made by Silopost (the former
+	// name); the importer moves it to MarshmailDraftID. Never exported.
+	LegacyDraftID string    `json:"siloDraftId,omitempty"`
+	SendAt        time.Time `json:"sendAt"`
+	Attempts      int32     `json:"attempts"`
 }

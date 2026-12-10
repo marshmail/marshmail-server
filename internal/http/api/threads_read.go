@@ -9,8 +9,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/ops"
 )
 
 // ThreadList is the answer of GET /threads (plan 5.2).

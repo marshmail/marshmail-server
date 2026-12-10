@@ -1,7 +1,7 @@
 # Contributing
 
 The main contribution guide lives in the
-[`silo` repository](https://github.com/silopost/silo/blob/main/CONTRIBUTING.md);
+[`marshmail` repository](https://github.com/marshmail/marshmail/blob/main/CONTRIBUTING.md);
 it is the source of truth. Short version:
 
 - Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, ...).
@@ -15,7 +15,7 @@ it is the source of truth. Short version:
   types that older clients can ignore.
 - A release that breaks the contract for older web clients (removes or
   changes an endpoint, field, error code or event they use) raises
-  `MinWebVersion` in `internal/http/api/api.go` to the first silo-web release
+  `MinWebVersion` in `internal/http/api/api.go` to the first marshmail-web release
   that handles the change, and says so in the release notes. `GET /meta`
   reports it as `minWebVersion`; older web clients then ask the user to
   reload.

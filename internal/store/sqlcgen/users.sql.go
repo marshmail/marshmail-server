@@ -289,7 +289,7 @@ type SetUserPasswordParams struct {
 	PasswordHash pgtype.Text
 }
 
-// Silo password of mode local (also stamps the change).
+// Marshmail password of mode local (also stamps the change).
 func (q *Queries) SetUserPassword(ctx context.Context, arg SetUserPasswordParams) error {
 	_, err := q.db.Exec(ctx, setUserPassword, arg.ID, arg.PasswordHash)
 	return err

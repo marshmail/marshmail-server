@@ -12,8 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/mail"
 )
 
 func TestSettings(t *testing.T) {
@@ -22,7 +22,7 @@ func TestSettings(t *testing.T) {
 	patch := func(body map[string]any, client string) (resp, api.Settings) {
 		t.Helper()
 		var s api.Settings
-		r := serve(m.web, m.as(req{method: "PATCH", path: "/settings", body: body, headers: map[string]string{"X-Silo-Client": client}}))
+		r := serve(m.web, m.as(req{method: "PATCH", path: "/settings", body: body, headers: map[string]string{"X-Marshmail-Client": client}}))
 		if r.Code == http.StatusOK {
 			r.json(&s)
 		}
@@ -89,12 +89,12 @@ func TestSettings(t *testing.T) {
 	// is written, its valid fields included.
 	t.Run("activeAccountId of another user", func(t *testing.T) {
 		var otherUser, otherAcc int64
-		if err := m.pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('settings-other@silo.test') RETURNING id`).Scan(&otherUser); err != nil {
+		if err := m.pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('settings-other@marshmail.test') RETURNING id`).Scan(&otherUser); err != nil {
 			t.Fatal(err)
 		}
 		if err := m.pool.QueryRow(ctx, `
 INSERT INTO accounts (user_id, email, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, username, secret_enc)
-VALUES ($1, 'settings-other@silo.test', 'h', 1, 'none', 'h', 25, 'none', 'other', '\x00') RETURNING id`, otherUser).Scan(&otherAcc); err != nil {
+VALUES ($1, 'settings-other@marshmail.test', 'h', 1, 'none', 'h', 25, 'none', 'other', '\x00') RETURNING id`, otherUser).Scan(&otherAcc); err != nil {
 			t.Fatal(err)
 		}
 		foreign := id36("acc_", otherAcc)
@@ -256,7 +256,7 @@ VALUES ($1, 'settings-other@silo.test', 'h', 1, 'none', 'h', 25, 'none', 'other'
 		var d api.Draft
 		r := serve(m.web, m.as(req{method: "POST", path: "/drafts", body: map[string]any{}}))
 		r.json(&d)
-		body := recipients([]string{"x@silo.test"}, nil, nil)
+		body := recipients([]string{"x@marshmail.test"}, nil, nil)
 		body["version"] = d.Version
 		if r = serve(m.web, m.as(req{method: "PUT", path: "/drafts/" + d.ID, body: body})); r.Code != http.StatusOK {
 			t.Fatalf("save: %d %s", r.Code, r.Body)
@@ -278,7 +278,7 @@ VALUES ($1, 'settings-other@silo.test', 'h', 1, 'none', 'h', 25, 'none', 'other'
 		at := time.Date(2024, 6, 4, 23, 30, 0, 0, time.UTC)
 		err := pgx.BeginFunc(ctx, m.pool, func(tx pgx.Tx) error {
 			_, err := mail.IngestBatch(ctx, tx, m.accID, m.inbox, []mail.FetchedMessage{{UID: 90, Size: 100, InternalDate: at,
-				Header: []byte("From: tz@silo.test\r\nSubject: Midnight\r\nMessage-ID: <tz1@silo.test>\r\n\r\n")}})
+				Header: []byte("From: tz@marshmail.test\r\nSubject: Midnight\r\nMessage-ID: <tz1@marshmail.test>\r\n\r\n")}})
 			return err
 		})
 		if err != nil {
@@ -287,7 +287,7 @@ VALUES ($1, 'settings-other@silo.test', 'h', 1, 'none', 'h', 25, 'none', 'other'
 		hits := func() int {
 			t.Helper()
 			var l api.ThreadList
-			r := serve(m.web, m.as(req{method: "GET", path: "/threads?q=" + url.QueryEscape("from:tz@silo.test before:2024/06/05")}))
+			r := serve(m.web, m.as(req{method: "GET", path: "/threads?q=" + url.QueryEscape("from:tz@marshmail.test before:2024/06/05")}))
 			r.json(&l)
 			return len(l.Threads)
 		}

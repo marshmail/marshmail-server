@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	silomail "github.com/silopost/silo-server/internal/mail"
+	marshmail "github.com/marshmail/marshmail-server/internal/mail"
 )
 
 // scenario is testdata/threading/<name>/expected.json.
@@ -102,7 +102,7 @@ func (s *scenario) run(t *testing.T, order []item) *env {
 func (s *scenario) partition(t *testing.T, e *env) [][]string {
 	key := map[string]string{} // dedupe_key -> file
 	for f, raw := range s.files {
-		ph := silomail.ParseHeader(headerOf(raw), int64(len(raw)))
+		ph := marshmail.ParseHeader(headerOf(raw), int64(len(raw)))
 		key[fmt.Sprintf("%s:%d", ph.MessageID, len(raw))] = f
 	}
 	rows, err := e.pool.Query(e.ctx, `SELECT thread_id, dedupe_key FROM messages WHERE account_id = $1`, e.accountID)
@@ -204,7 +204,7 @@ func TestThreadingBatched(t *testing.T) {
 			e := newEnv(t)
 			items := s.items(s.names())
 			slices.Reverse(items)
-			byFolder := map[string][]silomail.FetchedMessage{}
+			byFolder := map[string][]marshmail.FetchedMessage{}
 			var folders []string
 			for _, it := range items {
 				if _, ok := byFolder[it.folder]; !ok {
@@ -237,7 +237,7 @@ func (s *scenario) checkExtras(t *testing.T, e *env) {
 	}
 	for _, f := range s.Synthetic {
 		raw := s.files[f]
-		ph := silomail.ParseHeader(headerOf(raw), int64(len(raw)))
+		ph := marshmail.ParseHeader(headerOf(raw), int64(len(raw)))
 		if !ph.SyntheticID || !strings.HasSuffix(ph.MessageID, "@silo.invalid") {
 			t.Errorf("%s: message id %q is not synthetic", f, ph.MessageID)
 		}
@@ -247,21 +247,21 @@ func (s *scenario) checkExtras(t *testing.T, e *env) {
 	}
 	for f, subj := range s.Subjects {
 		raw := s.files[f]
-		ph := silomail.ParseHeader(headerOf(raw), int64(len(raw)))
+		ph := marshmail.ParseHeader(headerOf(raw), int64(len(raw)))
 		if n := e.count(`SELECT count(*) FROM messages WHERE account_id = $1 AND message_id_hdr = $2 AND subject = $3`, e.accountID, ph.MessageID, subj); n != 1 {
 			t.Errorf("%s: subject %q not stored decoded", f, subj)
 		}
 	}
 	for f, name := range s.FromNames {
 		raw := s.files[f]
-		ph := silomail.ParseHeader(headerOf(raw), int64(len(raw)))
+		ph := marshmail.ParseHeader(headerOf(raw), int64(len(raw)))
 		if n := e.count(`SELECT count(*) FROM messages WHERE account_id = $1 AND message_id_hdr = $2 AND from_name = $3`, e.accountID, ph.MessageID, name); n != 1 {
 			t.Errorf("%s: from_name %q not stored decoded", f, name)
 		}
 	}
 	for f, labels := range s.ThreadLabels {
 		raw := s.files[f]
-		ph := silomail.ParseHeader(headerOf(raw), int64(len(raw)))
+		ph := marshmail.ParseHeader(headerOf(raw), int64(len(raw)))
 		got := e.names(`
 SELECT l.name FROM thread_labels tl JOIN labels l ON l.id = tl.label_id
 JOIN messages m ON m.thread_id = tl.thread_id
@@ -279,11 +279,11 @@ func TestThreadingIdempotent(t *testing.T) {
 	for _, s := range loadScenarios(t) {
 		t.Run(filepath.Base(s.dir), func(t *testing.T) {
 			e := newEnv(t)
-			var batches [][]silomail.FetchedMessage
+			var batches [][]marshmail.FetchedMessage
 			var folders []string
 			for _, it := range s.items(s.names()) {
 				m := e.fetched(it.folder, s.files[it.file], "\\Seen", "Projekt")
-				batches = append(batches, []silomail.FetchedMessage{m})
+				batches = append(batches, []marshmail.FetchedMessage{m})
 				folders = append(folders, it.folder)
 			}
 			ingestAll := func() {
@@ -324,7 +324,7 @@ func TestThreadSizeLimit(t *testing.T) {
 	e := newEnv(t)
 	const total = 105
 	prev := ""
-	var msgs []silomail.FetchedMessage
+	var msgs []marshmail.FetchedMessage
 	for i := 1; i <= total; i++ {
 		id := fmt.Sprintf("chain%d@example.com", i)
 		extra := []string{}
@@ -335,7 +335,7 @@ func TestThreadSizeLimit(t *testing.T) {
 		if i > 1 {
 			subj = "Re: Long chain"
 		}
-		raw := simple("Anna <anna@example.com>", "dev@silo.test", subj, id, baseTime.Add(time.Duration(i)*time.Minute), extra...)
+		raw := simple("Anna <anna@example.com>", "dev@marshmail.test", subj, id, baseTime.Add(time.Duration(i)*time.Minute), extra...)
 		msgs = append(msgs, e.fetched("INBOX", raw))
 		prev = id
 	}
@@ -360,9 +360,9 @@ func TestThreadSizeLimit(t *testing.T) {
 // TestMergeKeepsOldestAndEmitsEvent checks the merge bookkeeping.
 func TestMergeKeepsOldestAndEmitsEvent(t *testing.T) {
 	e := newEnv(t)
-	b1 := simple("b@example.com", "dev@silo.test", "Re: X", "m-b1@x.com", baseTime.Add(time.Hour), "In-Reply-To", "<m-root@x.com>")
-	b2 := simple("c@example.com", "dev@silo.test", "Re: X", "m-b2@x.com", baseTime.Add(30*24*time.Hour), "In-Reply-To", "<m-root@x.com>")
-	root := simple("a@example.com", "dev@silo.test", "X", "m-root@x.com", baseTime)
+	b1 := simple("b@example.com", "dev@marshmail.test", "Re: X", "m-b1@x.com", baseTime.Add(time.Hour), "In-Reply-To", "<m-root@x.com>")
+	b2 := simple("c@example.com", "dev@marshmail.test", "Re: X", "m-b2@x.com", baseTime.Add(30*24*time.Hour), "In-Reply-To", "<m-root@x.com>")
+	root := simple("a@example.com", "dev@marshmail.test", "X", "m-root@x.com", baseTime)
 	e.ingest("INBOX", e.fetched("INBOX", b1))
 	e.ingest("INBOX", e.fetched("INBOX", b2))
 	var t1, t2 int64
@@ -394,8 +394,8 @@ func TestMergeKeepsOldestAndEmitsEvent(t *testing.T) {
 // TestMergeMovesSnooze: snoozes of merged threads are combined (earliest wake_at).
 func TestMergeMovesSnooze(t *testing.T) {
 	e := newEnv(t)
-	b1 := simple("b@example.com", "dev@silo.test", "Re: S", "s-b1@x.com", baseTime.Add(time.Hour), "In-Reply-To", "<s-root@x.com>")
-	b2 := simple("c@example.com", "dev@silo.test", "Re: S", "s-b2@x.com", baseTime.Add(30*24*time.Hour), "In-Reply-To", "<s-root@x.com>")
+	b1 := simple("b@example.com", "dev@marshmail.test", "Re: S", "s-b1@x.com", baseTime.Add(time.Hour), "In-Reply-To", "<s-root@x.com>")
+	b2 := simple("c@example.com", "dev@marshmail.test", "Re: S", "s-b2@x.com", baseTime.Add(30*24*time.Hour), "In-Reply-To", "<s-root@x.com>")
 	e.ingest("INBOX", e.fetched("INBOX", b1))
 	e.ingest("INBOX", e.fetched("INBOX", b2))
 	rows, err := e.pool.Query(e.ctx, `SELECT thread_id FROM messages WHERE account_id = $1 ORDER BY id`, e.accountID)
@@ -412,7 +412,7 @@ func TestMergeMovesSnooze(t *testing.T) {
 		_, err := e.pool.Exec(e.ctx, `INSERT INTO snoozes (user_id, account_id, thread_id, wake_at) VALUES ($1, $2, $3, $4)`, e.userID, e.accountID, ts[i], w)
 		must(t, err)
 	}
-	e.ingest("INBOX", e.fetched("INBOX", simple("a@example.com", "dev@silo.test", "S", "s-root@x.com", baseTime)))
+	e.ingest("INBOX", e.fetched("INBOX", simple("a@example.com", "dev@marshmail.test", "S", "s-root@x.com", baseTime)))
 	var wake time.Time
 	var thread int64
 	must(t, e.pool.QueryRow(e.ctx, `SELECT thread_id, wake_at FROM snoozes WHERE account_id = $1`, e.accountID).Scan(&thread, &wake))

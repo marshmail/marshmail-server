@@ -26,7 +26,7 @@ jobs:
       # ubuntu-latest and they must run (not skip) here.
       - run: go test -race ./...
         env:
-          SILO_REQUIRE_DOCKER: "true"
+          MARSHMAIL_REQUIRE_DOCKER: "true"
 
   generated:
     runs-on: ubuntu-latest
@@ -41,7 +41,7 @@ jobs:
           git diff --exit-code internal/store/sqlcgen
       - name: openapi.yaml is up to date
         run: |
-          go run ./cmd/silo-openapi
+          go run ./cmd/marshmail-openapi
           git diff --exit-code api/openapi.yaml
 
   lint:
@@ -80,7 +80,7 @@ jobs:
           target: prod
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name == 'push' }}
-          tags: ghcr.io/silopost/silo-server:edge
+          tags: ghcr.io/marshmail/marshmail-server:edge
           build-args: VERSION=edge-${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

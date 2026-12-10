@@ -14,7 +14,10 @@ import (
 // labels (plan 3.7). Compared case-insensitively.
 var ignoredKeywords = map[string]bool{
 	"$forwarded": true, "$mdnsent": true, "$junk": true, "$notjunk": true,
-	"nonjunk": true, "$important": true, "$silosnoozed": true, "$phishing": true,
+	"nonjunk": true, "$important": true, "$marshmailsnoozed": true, "$phishing": true,
+	// The keyword of snoozed messages under the former name Silopost, still on
+	// mailboxes snoozed before the rename (FlagSnoozedLegacy).
+	"$silosnoozed": true,
 }
 
 // thunderbirdLabels maps Thunderbird's $label1..$label5 tags to label names.
@@ -74,7 +77,7 @@ func UniqueKeyword(prefix, name string, taken func(keyword string) bool) string 
 // AssignKeyword picks a free keyword for a new label name on the account,
 // honouring accounts.keyword_prefix. Taken are the keywords of other labels
 // and the keywords the server lists in the PERMANENTFLAGS of a folder (tags of
-// other clients that Silo has not imported, plan 3.7: an explicit mapping in
+// other clients that Marshmail has not imported, plan 3.7: an explicit mapping in
 // labels.imap_keyword, never a guess); reuse names keywords that count as
 // free (the label's own keyword when it is renamed).
 func AssignKeyword(ctx context.Context, db DB, accountID int64, name string, reuse ...string) (string, error) {

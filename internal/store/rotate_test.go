@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/secrets"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
 )
 
 func TestRotateAccountSecrets(t *testing.T) {

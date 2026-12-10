@@ -9,11 +9,11 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/ops"
-	silosync "github.com/silopost/silo-server/internal/sync"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 // labelPairs returns the set of (message_id_hdr, label) of the user labels
@@ -94,31 +94,31 @@ func testRebuildCache(t *testing.T, dropLabels bool) {
 	// threads of two), plus a reply in Faktury to m1 in INBOX.
 	e := newOpsEnv(t, imaptest.Full, 300*time.Millisecond, spec{"INBOX", 14}, spec{"Faktury", 10}, spec{"Sent", 8})
 	appendMsg(t, e.other, "Faktury", msg(100, 1, "Re: Message 1", time.Now().Add(-time.Hour)), nil, time.Now().Add(-time.Hour))
-	e.mgr.Worker(e.a.id).RequestResync(silosync.ResyncIncremental)
+	e.mgr.Worker(e.a.id).RequestResync(marshmailsync.ResyncIncremental)
 	waitFor(t, 70*time.Second, "33 messages", func() bool {
 		return e.a.int(`SELECT count(*) FROM messages WHERE account_id = $1`, e.a.id) == 33
 	})
-	_, th1 := e.thread("m1@silo.test")
+	_, th1 := e.thread("m1@marshmail.test")
 	if e.a.int(`SELECT count(*) FROM messages WHERE thread_id = $1`, th1) != 2 {
 		t.Fatal("cross-folder reply not threaded")
 	}
 
-	// Labels set in Silo: one with a colour, one nested, one with a slug.
+	// Labels set in Marshmail: one with a colour, one nested, one with a slug.
 	blue := "#4986e7"
 	projekty := e.createLabel("Projekty", nil, &blue)
 	alfa := e.createLabel("Projekty/Alfa", &projekty, nil)
 	zazolc := e.createLabel("Zażółć", nil, nil)
-	e.modify("m1@silo.test", []ops.LabelRef{{ID: projekty}}, nil)
-	e.modify("m6@silo.test", []ops.LabelRef{{ID: alfa}, {ID: projekty}}, nil)
-	e.modify("m12@silo.test", []ops.LabelRef{{ID: zazolc}}, nil)
-	e.modify("m18@silo.test", []ops.LabelRef{{ID: zazolc}}, nil)
-	e.modify("m27@silo.test", []ops.LabelRef{{ID: alfa}}, nil)
+	e.modify("m1@marshmail.test", []ops.LabelRef{{ID: projekty}}, nil)
+	e.modify("m6@marshmail.test", []ops.LabelRef{{ID: alfa}, {ID: projekty}}, nil)
+	e.modify("m12@marshmail.test", []ops.LabelRef{{ID: zazolc}}, nil)
+	e.modify("m18@marshmail.test", []ops.LabelRef{{ID: zazolc}}, nil)
+	e.modify("m27@marshmail.test", []ops.LabelRef{{ID: alfa}}, nil)
 	// A tag of another client, in two folders.
-	e.storeKeyword("INBOX", "m3@silo.test", imap.StoreFlagsAdd, "Klient_ACME")
-	e.storeKeyword("Faktury", "m20@silo.test", imap.StoreFlagsAdd, "Klient_ACME")
+	e.storeKeyword("INBOX", "m3@marshmail.test", imap.StoreFlagsAdd, "Klient_ACME")
+	e.storeKeyword("Faktury", "m20@marshmail.test", imap.StoreFlagsAdd, "Klient_ACME")
 	e.waitNoJobs(15 * time.Second)
 	waitFor(t, 70*time.Second, "keywords on the server and tags imported", func() bool {
-		return slices.Contains(e.flagsIn("Sent", "m27@silo.test"), "Projekty_Alfa") &&
+		return slices.Contains(e.flagsIn("Sent", "m27@marshmail.test"), "Projekty_Alfa") &&
 			e.a.int(`SELECT count(*) FROM message_labels ml JOIN labels l ON l.id = ml.label_id WHERE l.account_id = $1 AND l.name = 'Klient_ACME'`, e.a.id) == 2
 	})
 
@@ -129,13 +129,13 @@ func testRebuildCache(t *testing.T, dropLabels bool) {
 		prywatne = e.createLabel("Prywatne", nil, nil)
 		_, err := testPool.Exec(ctx, `UPDATE labels SET keyword_state = 'local_only' WHERE id = $1`, prywatne)
 		must(t, err)
-		e.modify("m7@silo.test", []ops.LabelRef{{ID: prywatne}}, nil)
+		e.modify("m7@marshmail.test", []ops.LabelRef{{ID: prywatne}}, nil)
 	}
-	_, th2 := e.thread("m2@silo.test")
+	_, th2 := e.thread("m2@marshmail.test")
 	wake := time.Now().Add(3 * time.Hour).Truncate(time.Millisecond)
 	_, err := e.svc.Snooze(ctx, e.a.userID, th2, wake, "test")
 	must(t, err)
-	waitFor(t, 15*time.Second, "m2 in Snoozed", func() bool { return slices.Equal(e.serverFolders("m2@silo.test"), []string{"Snoozed"}) })
+	waitFor(t, 15*time.Second, "m2 in Snoozed", func() bool { return slices.Equal(e.serverFolders("m2@marshmail.test"), []string{"Snoozed"}) })
 	dsvc := drafts.New(drafts.Options{Pool: testPool, Blobs: e.a.deps.Blobs, SyncDelay: 200 * time.Millisecond, MaxUploadBytes: 1 << 20})
 	d, err := dsvc.Create(ctx, drafts.CreateParams{UserID: e.a.userID, AccountID: e.a.id, Origin: "test"})
 	must(t, err)
@@ -146,7 +146,7 @@ func testRebuildCache(t *testing.T, dropLabels bool) {
 		return e.a.int(`SELECT count(*) FROM message_locations l JOIN mailbox_folders f ON f.id = l.folder_id WHERE l.message_id = $1 AND f.role = 'drafts'`, d.ID) == 1
 	})
 	e.waitNoJobs(15 * time.Second)
-	e.mgr.Worker(e.a.id).RequestResync(silosync.ResyncIncremental)
+	e.mgr.Worker(e.a.id).RequestResync(marshmailsync.ResyncIncremental)
 	time.Sleep(time.Second)
 
 	labelsBefore := e.labelPairs(dropLabels)
@@ -163,12 +163,12 @@ func testRebuildCache(t *testing.T, dropLabels bool) {
 		must(t, err)
 	}
 	maxMsg := e.a.int(`SELECT max(id)::int FROM messages WHERE account_id = $1`, e.a.id)
-	must(t, silosync.NewService(testPool).RequestResync(ctx, e.a.userID, e.a.id, silosync.ResyncRebuild))
+	must(t, marshmailsync.NewService(testPool).RequestResync(ctx, e.a.userID, e.a.id, marshmailsync.ResyncRebuild))
 	start := time.Now()
 	waitFor(t, 120*time.Second, "rebuild finished", func() bool {
 		return e.a.int(`SELECT count(*) FROM account_rebuilds WHERE account_id = $1`, e.a.id) == 0 &&
 			e.a.int(`SELECT count(*) FROM messages WHERE account_id = $1 AND id > $2`, e.a.id, maxMsg) == messagesBefore-1 &&
-			e.a.state() == silosync.StateLive &&
+			e.a.state() == marshmailsync.StateLive &&
 			e.a.int(`SELECT count(*) FROM accounts WHERE id = $1 AND initial_sync_done_at IS NOT NULL`, e.a.id) == 1
 	})
 	t.Logf("rebuild of %d messages done in %s", messagesBefore, time.Since(start).Round(time.Millisecond))
@@ -198,13 +198,13 @@ func testRebuildCache(t *testing.T, dropLabels bool) {
 		if color == nil || *color != blue || parent == nil || *parent != projekty {
 			t.Errorf("label metadata: colour %v parent %v", color, parent)
 		}
-		id7, _ := e.thread("m7@silo.test")
+		id7, _ := e.thread("m7@marshmail.test")
 		if !e.a.labelsOf(id7)["Prywatne"] {
 			t.Error("local-only label not restored")
 		}
 	}
 	// The snooze is back on the new thread of m2, with its wake time.
-	id2, nth2 := e.thread("m2@silo.test")
+	id2, nth2 := e.thread("m2@marshmail.test")
 	var at time.Time
 	if err := testPool.QueryRow(ctx, `SELECT wake_at FROM snoozes WHERE thread_id = $1`, nth2).Scan(&at); err != nil || !at.Equal(wake) {
 		t.Errorf("snooze after rebuild: %v %v (want %v)", at, err, wake)

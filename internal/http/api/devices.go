@@ -8,8 +8,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/push"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/push"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
 )
 
 // Error codes of /devices (phase 6).

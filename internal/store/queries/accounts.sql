@@ -19,7 +19,7 @@ INSERT INTO accounts (
   $1, $2, $3, $4,
   $5, $6, $7, $8, $9, $10,
   $11, $12, $13, $14,
-  -- plan 3.9: generic servers need Silo to save sent mail in Sent; Gmail
+  -- plan 3.9: generic servers need Marshmail to save sent mail in Sent; Gmail
   -- and Office 365 save it themselves.
   $4::text = 'generic'
 )

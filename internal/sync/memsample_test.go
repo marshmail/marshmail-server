@@ -15,7 +15,7 @@ import (
 // memSampler records the peak memory of the test process while a sync runs:
 // the Go runtime (Sys, HeapInuse) and the resident set of the process as the
 // operating system sees it. The process also holds the test's own IMAP
-// client and Postgres pool, so the figures are an upper bound for silo-server
+// client and Postgres pool, so the figures are an upper bound for marshmail-server
 // (Dovecot and Postgres run in containers and are not counted).
 type memSampler struct {
 	stop, done   chan struct{}
@@ -105,7 +105,7 @@ func (h countingHandler) WithGroup(name string) slog.Handler {
 	return countingHandler{h.Handler.WithGroup(name), h.warns, h.errors}
 }
 
-// syncReport is the JSON written to SILO_SYNC_TEST_REPORT by TestInitialSync.
+// syncReport is the JSON written to MARSHMAIL_SYNC_TEST_REPORT by TestInitialSync.
 type syncReport struct {
 	Messages          int     `json:"messages"`
 	PopulateSeconds   float64 `json:"populateSeconds"`

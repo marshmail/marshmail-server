@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/ops"
-	"github.com/silopost/silo-server/internal/search"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/search"
 )
 
 func TestParseCriteria(t *testing.T) {

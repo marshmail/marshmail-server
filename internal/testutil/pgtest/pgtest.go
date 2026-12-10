@@ -14,7 +14,7 @@ import (
 // New starts a postgres:17 container and returns its connection URL.
 //
 // Integration tests are skipped with -short and when Docker is unavailable,
-// unless SILO_REQUIRE_DOCKER=true (set in CI), in which case they fail.
+// unless MARSHMAIL_REQUIRE_DOCKER=true (set in CI), in which case they fail.
 func New(t *testing.T) string {
 	t.Helper()
 	if testing.Short() {
@@ -25,7 +25,7 @@ func New(t *testing.T) string {
 
 	url, terminate, err := Run(ctx)
 	if err != nil {
-		if os.Getenv("SILO_REQUIRE_DOCKER") == "true" {
+		if os.Getenv("MARSHMAIL_REQUIRE_DOCKER") == "true" {
 			t.Fatalf("start postgres container: %v", err)
 		}
 		t.Skipf("docker unavailable: %v", err)
@@ -39,9 +39,9 @@ func New(t *testing.T) string {
 // terminates the container.
 func Run(ctx context.Context) (url string, terminate func(), err error) {
 	ctr, err := tcpostgres.Run(ctx, "postgres:17",
-		tcpostgres.WithDatabase("silo"),
-		tcpostgres.WithUsername("silo"),
-		tcpostgres.WithPassword("silo"),
+		tcpostgres.WithDatabase("marshmail"),
+		tcpostgres.WithUsername("marshmail"),
+		tcpostgres.WithPassword("marshmail"),
 		tcpostgres.BasicWaitStrategies(),
 	)
 	if err != nil {

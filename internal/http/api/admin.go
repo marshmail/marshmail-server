@@ -8,9 +8,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/admin"
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/admin"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
 )
 
 // AdminUserAccount is a mail account as listed with its user.
@@ -48,7 +48,7 @@ type AdminAccount struct {
 	Email       string     `json:"email"`
 	DisplayName string     `json:"displayName"`
 	IMAPHost    string     `json:"imapHost"`
-	AuthType    string     `json:"authType" enum:"password,xoauth2" doc:"How Silo signs in to the servers (see Account.authType)."`
+	AuthType    string     `json:"authType" enum:"password,xoauth2" doc:"How Marshmail signs in to the servers (see Account.authType)."`
 	State       string     `json:"state" enum:"connecting,discovering,initial_sync,live,backoff,auth_failed,disabled"`
 	Error       *string    `json:"error"`
 	LastSyncAt  *time.Time `json:"lastSyncAt"`
@@ -158,7 +158,7 @@ type adminCreateUserInput struct {
 		Email       string  `json:"email" minLength:"3" maxLength:"254" format:"email"`
 		DisplayName string  `json:"displayName,omitempty" maxLength:"200"`
 		IsAdmin     bool    `json:"isAdmin,omitempty"`
-		Password    *string `json:"password,omitempty" minLength:"10" maxLength:"1024" doc:"Silo password; generated and returned once as temporaryPassword when omitted."`
+		Password    *string `json:"password,omitempty" minLength:"10" maxLength:"1024" doc:"Marshmail password; generated and returned once as temporaryPassword when omitted."`
 	}
 }
 
@@ -174,7 +174,7 @@ type adminPatchUserInput struct {
 		Disabled    *bool   `json:"disabled,omitempty" doc:"true signs the user out everywhere and stops their account syncs; false restarts them."`
 		IsAdmin     *bool   `json:"isAdmin,omitempty"`
 		DisplayName *string `json:"displayName,omitempty" maxLength:"200"`
-		Password    *string `json:"password,omitempty" minLength:"10" maxLength:"1024" doc:"New Silo password (mode local); signs the user out everywhere."`
+		Password    *string `json:"password,omitempty" minLength:"10" maxLength:"1024" doc:"New Marshmail password (mode local); signs the user out everywhere."`
 	}
 }
 
@@ -275,7 +275,7 @@ func (d *deps) registerAdmin(a huma.API) {
 	huma.Register(a, d.adminOp(huma.Operation{
 		OperationID: "adminDeleteUser", Method: http.MethodDelete, Path: "/admin/users/{id}",
 		Summary: "Delete a user", DefaultStatus: http.StatusNoContent,
-		Description: "Removes the user with their accounts and everything Silo cached for them; mail servers are not touched. " +
+		Description: "Removes the user with their accounts and everything Marshmail cached for them; mail servers are not touched. " +
 			"Admins cannot delete themselves (409 admin_self_change).",
 		Errors: []int{http.StatusNotFound, http.StatusConflict},
 	}), func(ctx context.Context, in *adminUserIDInput) (*struct{}, error) {

@@ -25,15 +25,15 @@ const Image = "dovecot/dovecot:2.4.5"
 
 // Credentials of the test account every profile provides.
 const (
-	User = "silo"
-	Pass = "silopass"
+	User = "marshmail"
+	Pass = "marshmailpass"
 )
 
-// Credentials of a second mailbox on the same server (another Silo user, or
+// Credentials of a second mailbox on the same server (another Marshmail user, or
 // a second account of one user).
 const (
-	User2 = "silo2"
-	Pass2 = "silopass2"
+	User2 = "marshmail2"
+	Pass2 = "marshmailpass2"
 )
 
 // Profile selects which IMAP extensions the server advertises.
@@ -62,7 +62,7 @@ var files embed.FS
 // plaintext IMAP address (host:port) and the test credentials.
 //
 // Tests are skipped with -short and when Docker is unavailable, unless
-// SILO_REQUIRE_DOCKER=true (set in CI), in which case they fail.
+// MARSHMAIL_REQUIRE_DOCKER=true (set in CI), in which case they fail.
 func Start(t *testing.T, profile Profile) (addr, user, pass string) {
 	t.Helper()
 	addr, _ = start(t, profile, nil)
@@ -124,7 +124,7 @@ func start(t *testing.T, profile Profile, vars *strings.Replacer) (string, testc
 		testcontainers.CleanupContainer(t, ctr)
 	}
 	if err != nil {
-		if os.Getenv("SILO_REQUIRE_DOCKER") == "true" {
+		if os.Getenv("MARSHMAIL_REQUIRE_DOCKER") == "true" {
 			t.Fatalf("start dovecot container: %v", err)
 		}
 		t.Skipf("docker unavailable: %v", err)

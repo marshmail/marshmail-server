@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/silopost/silo-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/ops"
 )
 
 // Address is a mailbox of a message header.

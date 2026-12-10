@@ -16,28 +16,28 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/accounts"
-	"github.com/silopost/silo-server/internal/admin"
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/blob"
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/filters"
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/ops"
-	"github.com/silopost/silo-server/internal/secrets"
-	"github.com/silopost/silo-server/internal/store"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
-	silosync "github.com/silopost/silo-server/internal/sync"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
-	"github.com/silopost/silo-server/internal/testutil/smtptest"
+	"github.com/marshmail/marshmail-server/internal/accounts"
+	"github.com/marshmail/marshmail-server/internal/admin"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/filters"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
+	"github.com/marshmail/marshmail-server/internal/testutil/smtptest"
 )
 
 const publicURL = "http://example.com"
 
-// testMaxUpload is SILO_MAX_ATTACHMENT_BYTES of the test API.
+// testMaxUpload is MARSHMAIL_MAX_ATTACHMENT_BYTES of the test API.
 const testMaxUpload = 64 << 10
 
 type env struct {
@@ -116,7 +116,7 @@ func newEnv(t *testing.T) *env {
 	e := &env{t: t, pool: pool, ring: ring, cfg: config.Config{
 		DefaultIMAPHost: host, DefaultIMAPPort: port, DefaultIMAPTLS: "none",
 		DefaultSMTPHost: smtpHost, DefaultSMTPPort: smtpPort, DefaultSMTPTLS: "none",
-		DefaultLoginFormat: config.LoginFormatLocalpart, DefaultDomain: "silo.test",
+		DefaultLoginFormat: config.LoginFormatLocalpart, DefaultDomain: "marshmail.test",
 		AllowInsecureTransport: true, MaxAccountsPerUser: 5,
 	}}
 	blobs, err := blob.NewFSStore(t.TempDir())
@@ -141,7 +141,7 @@ func (e *env) router(cfg config.Config, ao auth.Options) http.Handler {
 		Auth:      authSvc,
 		Admin:     admin.New(e.pool, authSvc),
 		Accounts:  accounts.New(accounts.Options{Pool: e.pool, Keys: e.ring, Config: cfg}),
-		Sync:      silosync.NewService(e.pool),
+		Sync:      marshmailsync.NewService(e.pool),
 		Ops:       opsSvc,
 		View:      mailview.New(e.pool, nil, nil),
 		Drafts:    e.drafts,
@@ -253,7 +253,7 @@ func TestSessionAndAccounts(t *testing.T) {
 		if c == nil || !c.HttpOnly || c.Secure || c.SameSite != http.SameSiteLaxMode || c.Path != "/" || len(c.Value) < 40 {
 			t.Fatalf("cookie = %+v (Secure must be off for an http PublicURL)", c)
 		}
-		if first.body.User.Email != "silo@silo.test" || len(first.body.Accounts) != 1 || first.body.CSRFToken == "" {
+		if first.body.User.Email != "marshmail@marshmail.test" || len(first.body.Accounts) != 1 || first.body.CSRFToken == "" {
 			t.Fatalf("body = %+v", first.body)
 		}
 		if first.body.Settings.UndoSendSeconds != 5 || first.body.Settings.ActiveAccountID == nil {
@@ -267,7 +267,7 @@ func TestSessionAndAccounts(t *testing.T) {
 		if err != nil || string(plain) != pass {
 			t.Fatalf("stored secret does not decrypt to the password: %v", err)
 		}
-		if a[0].SyncState != "connecting" || a[0].Username != user || a[0].Email != "silo@silo.test" {
+		if a[0].SyncState != "connecting" || a[0].Username != user || a[0].Email != "marshmail@marshmail.test" {
 			t.Errorf("account = %+v", a[0])
 		}
 		if bytes.Contains(a[0].SecretEnc, []byte(pass)) {
@@ -287,7 +287,7 @@ func TestSessionAndAccounts(t *testing.T) {
 	})
 
 	t.Run("second login does not duplicate", func(t *testing.T) {
-		l := e.login(h, "silo@silo.test", pass)
+		l := e.login(h, "marshmail@marshmail.test", pass)
 		if l.cookie.Value == first.cookie.Value || l.csrf == first.csrf {
 			t.Error("tokens reused across sessions")
 		}
@@ -314,13 +314,13 @@ func TestSessionAndAccounts(t *testing.T) {
 		r = serve(h, req{method: "GET", path: "/session", cookie: first.cookie})
 		var b api.SessionBody
 		r.json(&b)
-		if r.Code != http.StatusOK || b.CSRFToken != first.csrf || b.User.Email != "silo@silo.test" {
+		if r.Code != http.StatusOK || b.CSRFToken != first.csrf || b.User.Email != "marshmail@marshmail.test" {
 			t.Fatalf("status %d body %s", r.Code, r.Body)
 		}
 	})
 
 	t.Run("csrf and origin", func(t *testing.T) {
-		body := map[string]string{"email": "silo@silo.test", "username": user, "password": pass}
+		body := map[string]string{"email": "marshmail@marshmail.test", "username": user, "password": pass}
 		try := func(csrf string, hdr map[string]string) resp {
 			return serve(h, req{method: "POST", path: "/accounts/test", body: body, cookie: first.cookie, csrf: csrf, headers: hdr})
 		}
@@ -362,7 +362,7 @@ func TestSessionAndAccounts(t *testing.T) {
 	t.Run("account test steps", func(t *testing.T) {
 		post := func(pw string) accounts.TestResult {
 			r := serve(h, req{method: "POST", path: "/accounts/test", cookie: first.cookie, csrf: first.csrf,
-				body: map[string]string{"email": "silo@silo.test", "username": user, "password": pw}})
+				body: map[string]string{"email": "marshmail@marshmail.test", "username": user, "password": pw}})
 			if r.Code != http.StatusOK {
 				t.Fatalf("status %d: %s", r.Code, r.Body)
 			}
@@ -505,7 +505,7 @@ func TestSessionAndAccounts(t *testing.T) {
 		}
 
 		// Mutations need no CSRF token or same Origin with a bearer token...
-		body2 := map[string]string{"email": "silo@silo.test", "username": user, "password": pass}
+		body2 := map[string]string{"email": "marshmail@marshmail.test", "username": user, "password": pass}
 		hdr := bearerHdr(tok)
 		hdr["Origin"] = "https://evil.example"
 		if r := serve(h, req{method: "POST", path: "/accounts/test", body: body2, headers: hdr}); r.Code != http.StatusOK {
@@ -609,12 +609,12 @@ func TestSessionAndAccounts(t *testing.T) {
 
 	t.Run("tenant isolation", func(t *testing.T) {
 		q := sqlcgen.New(e.pool)
-		u2, err := q.InsertUser(ctx, sqlcgen.InsertUserParams{Email: "other@silo.test"})
+		u2, err := q.InsertUser(ctx, sqlcgen.InsertUserParams{Email: "other@marshmail.test"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		a2, err := q.InsertAccount(ctx, sqlcgen.InsertAccountParams{
-			UserID: u2.ID, Email: "other@silo.test", Provider: "generic", ImapHost: "h", ImapPort: 993, ImapTls: "implicit",
+			UserID: u2.ID, Email: "other@marshmail.test", Provider: "generic", ImapHost: "h", ImapPort: 993, ImapTls: "implicit",
 			SmtpHost: "h", SmtpPort: 587, SmtpTls: "starttls", Username: "other", AuthType: "password", SecretEnc: []byte("x"),
 		})
 		if err != nil {
@@ -715,7 +715,7 @@ func TestSessionAndAccounts(t *testing.T) {
 		if r.Code != http.StatusBadGateway || r.code() != api.CodeUpstreamIMAP {
 			t.Errorf("unknown user offline: %d %q", r.Code, r.code())
 		}
-		if n := e.count("SELECT count(*) FROM users WHERE email = 'ghost@silo.test'"); n != 0 {
+		if n := e.count("SELECT count(*) FROM users WHERE email = 'ghost@marshmail.test'"); n != 0 {
 			t.Error("user created without a successful IMAP login")
 		}
 
@@ -804,7 +804,7 @@ func TestSessionAndAccounts(t *testing.T) {
 		as := func(c req) req { c.cookie, c.csrf = l.cookie, l.csrf; return c }
 		accID := l.body.Accounts[0].ID
 
-		// Custom hosts are refused while SILO_ALLOW_CUSTOM_SERVERS is off.
+		// Custom hosts are refused while MARSHMAIL_ALLOW_CUSTOM_SERVERS is off.
 		r := serve(h, as(req{method: "POST", path: "/accounts", body: map[string]any{
 			"email": "x@y.z", "password": "p", "imapHost": "imap.elsewhere.example"}}))
 		if r.Code != http.StatusForbidden || r.code() != api.CodeCustomServers {
@@ -812,7 +812,7 @@ func TestSessionAndAccounts(t *testing.T) {
 		}
 		// Same login on the same server already exists.
 		r = serve(h, as(req{method: "POST", path: "/accounts", body: map[string]any{
-			"email": "silo@silo.test", "username": user, "password": pass}}))
+			"email": "marshmail@marshmail.test", "username": user, "password": pass}}))
 		if r.Code != http.StatusConflict || r.code() != api.CodeAccountExists {
 			t.Errorf("duplicate: %d %q: %s", r.Code, r.code(), r.Body)
 		}
@@ -826,7 +826,7 @@ func TestSessionAndAccounts(t *testing.T) {
 
 		// A failing test produces 422 with the steps and stores nothing.
 		r = serve(h, as(req{method: "POST", path: "/accounts", body: map[string]any{
-			"email": "silo@silo.test", "username": user, "password": "wrong"}}))
+			"email": "marshmail@marshmail.test", "username": user, "password": "wrong"}}))
 		var p api.Problem
 		r.json(&p)
 		if r.Code != http.StatusUnprocessableEntity || p.Code != api.CodeAccountTestFailed || p.Test == nil || p.Test.IMAP.OK {
@@ -837,10 +837,10 @@ func TestSessionAndAccounts(t *testing.T) {
 		}
 
 		r = serve(h, as(req{method: "POST", path: "/accounts", body: map[string]any{
-			"email": "silo@silo.test", "username": user, "password": pass, "displayName": "Silo"}}))
+			"email": "marshmail@marshmail.test", "username": user, "password": pass, "displayName": "Marshmail"}}))
 		var a api.Account
 		r.json(&a)
-		if r.Code != http.StatusCreated || a.State != "connecting" || a.DisplayName != "Silo" || a.IMAPHost != e.cfg.DefaultIMAPHost {
+		if r.Code != http.StatusCreated || a.State != "connecting" || a.DisplayName != "Marshmail" || a.IMAPHost != e.cfg.DefaultIMAPHost {
 			t.Fatalf("create: %d %s", r.Code, r.Body)
 		}
 		if strings.Contains(r.Body.String(), pass) {
@@ -865,12 +865,12 @@ func TestSessionAndAccounts(t *testing.T) {
 			t.Errorf("sync-status: %d %s", r.Code, r.Body)
 		}
 
-		// Accounts carry position and both lists are sorted by it (silo-web
+		// Accounts carry position and both lists are sorted by it (marshmail-web
 		// maps /u/<n> to the n-th account).
 		if _, err := e.pool.Exec(ctx, `
 INSERT INTO accounts (user_id, email, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, username, secret_enc, position)
-VALUES (1, 'first@silo.test', 'h1', 993, 'implicit', 'h1', 465, 'implicit', 'first', '\x00', -1),
-       (1, 'third@silo.test', 'h3', 993, 'implicit', 'h3', 465, 'implicit', 'third', '\x00', 7)`); err != nil {
+VALUES (1, 'first@marshmail.test', 'h1', 993, 'implicit', 'h1', 465, 'implicit', 'first', '\x00', -1),
+       (1, 'third@marshmail.test', 'h3', 993, 'implicit', 'h3', 465, 'implicit', 'third', '\x00', 7)`); err != nil {
 			t.Fatal(err)
 		}
 		var list struct {
@@ -880,8 +880,8 @@ VALUES (1, 'first@silo.test', 'h1', 993, 'implicit', 'h1', 465, 'implicit', 'fir
 		serve(h, as(req{method: "GET", path: "/accounts"})).json(&list)
 		serve(h, as(req{method: "GET", path: "/session"})).json(&sess)
 		for name, accs := range map[string][]api.Account{"/accounts": list.Accounts, "/session": sess.Accounts} {
-			if len(accs) != 3 || accs[0].Email != "first@silo.test" || accs[0].Position != -1 ||
-				accs[1].ID != a.ID || accs[1].Position != a.Position || accs[2].Email != "third@silo.test" || accs[2].Position != 7 {
+			if len(accs) != 3 || accs[0].Email != "first@marshmail.test" || accs[0].Position != -1 ||
+				accs[1].ID != a.ID || accs[1].Position != a.Position || accs[2].Email != "third@marshmail.test" || accs[2].Position != 7 {
 				t.Errorf("%s order: %+v", name, accs)
 			}
 		}

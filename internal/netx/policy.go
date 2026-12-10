@@ -9,7 +9,7 @@ import (
 )
 
 // ErrHostNotAllowed means a host resolves only to addresses the policy refuses
-// (non-public and not on SILO_CUSTOM_SERVER_ALLOWLIST).
+// (non-public and not on MARSHMAIL_CUSTOM_SERVER_ALLOWLIST).
 var ErrHostNotAllowed = errors.New("host not allowed")
 
 // Policy decides which hosts and addresses user-supplied servers may use:

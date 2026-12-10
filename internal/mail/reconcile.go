@@ -38,7 +38,7 @@ func (d Discrepancy) String() string {
 //     message_locations (local messages, body_state = 'local', are skipped).
 //
 // A difference in the last group is a bug in the derivation; the first two
-// mean RecomputeThread was missed. `silo-server reconcile` and the weekly job
+// mean RecomputeThread was missed. `marshmail-server reconcile` and the weekly job
 // are thin wrappers around this function.
 func Reconcile(ctx context.Context, db DB, accountID int64) ([]Discrepancy, error) {
 	var out []Discrepancy

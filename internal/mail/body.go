@@ -12,7 +12,7 @@ import (
 	"github.com/emersion/go-message"
 	_ "github.com/emersion/go-message/charset" // registers charset decoders
 
-	"github.com/silopost/silo-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/blob"
 )
 
 // ParsedAttachment is an attachment found in a full message, with its bytes.

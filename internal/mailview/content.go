@@ -16,8 +16,8 @@ import (
 	_ "github.com/emersion/go-message/charset" // registers charset decoders
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/blob"
-	silosync "github.com/silopost/silo-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
 )
 
 // SanitizerVersion is part of the ETag of sanitised HTML: bump it when the
@@ -54,7 +54,7 @@ func (v *View) fetch(ctx context.Context, accountID, messageID int64) error {
 	switch err := v.fetcher.FetchBody(ctx, accountID, messageID); {
 	case err == nil:
 		return nil
-	case errors.Is(err, silosync.ErrNoContent):
+	case errors.Is(err, marshmailsync.ErrNoContent):
 		return ErrNotFound
 	default:
 		return fmt.Errorf("%w: %v", ErrContentNotAvailable, err)
@@ -115,7 +115,7 @@ type HTML struct {
 // text/plain part wrapped in a preformatted block. cid: references become
 // /api/v1/attachments/{id}?inline=1.
 func (v *View) HTML(ctx context.Context, userID, messageID int64, attachmentURL func(id int64) string) (*HTML, error) {
-	// A local draft is shown as saved in Silo (its server copy may lag).
+	// A local draft is shown as saved in Marshmail (its server copy may lag).
 	var draftHTML string
 	var version int32
 	err := v.pool.QueryRow(ctx, `SELECT body_html, version FROM drafts WHERE message_id = $1 AND user_id = $2`, messageID, userID).Scan(&draftHTML, &version)

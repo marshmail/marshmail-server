@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mail"
 )
 
 // Participant of a thread (threads.participants).

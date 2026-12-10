@@ -11,7 +11,7 @@ import (
 // "RE[2]:", "Re (3) :" ... The prefix list follows plan 4.6.
 var replyPrefix = regexp.MustCompile(`(?i)^(?:re|fw|fwd|odp|pd|aw|wg|sv|vs|r|tr)(?:\s*[\[(]\d+[\])])?\s*:\s*`)
 
-// leadingTag matches a mailing-list tag such as "[silo-dev]" at the start.
+// leadingTag matches a mailing-list tag such as "[marshmail-dev]" at the start.
 var leadingTag = regexp.MustCompile(`^\[[^\[\]]{1,100}\]\s*`)
 
 var spaces = regexp.MustCompile(`\s+`)

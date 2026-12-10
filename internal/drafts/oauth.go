@@ -7,7 +7,7 @@ import (
 	"github.com/emersion/go-sasl"
 	"github.com/emersion/go-smtp"
 
-	"github.com/silopost/silo-server/internal/oauth"
+	"github.com/marshmail/marshmail-server/internal/oauth"
 )
 
 // OAuthTokens hands out OAuth2 access tokens of xoauth2 accounts

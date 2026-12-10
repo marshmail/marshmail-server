@@ -12,8 +12,8 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/blob"
-	"github.com/silopost/silo-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/http/api"
 )
 
 // Deps are the dependencies the router needs.
@@ -23,11 +23,11 @@ type Deps struct {
 	DB    *pgxpool.Pool
 	Blobs blob.BlobStore
 	API   api.Options
-	// TrustedProxies is SILO_TRUSTED_PROXIES (see RealIP).
+	// TrustedProxies is MARSHMAIL_TRUSTED_PROXIES (see RealIP).
 	TrustedProxies []netip.Prefix
 	// RateLimits are the per-IP limits of /api/v1 (zero: unlimited).
 	RateLimits RateLimits
-	// HSTS is SILO_HSTS; the PublicURL of API decides whether it applies.
+	// HSTS is MARSHMAIL_HSTS; the PublicURL of API decides whether it applies.
 	HSTS bool
 }
 

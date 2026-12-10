@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	silosync "github.com/silopost/silo-server/internal/sync"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/worker"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // TestAuthFailed: a wrong password ends in auth_failed with no retries; a
@@ -54,7 +54,7 @@ func TestBackoffAndRecovery(t *testing.T) {
 	px.setUp(true)
 	a.waitState("live", 30*time.Second)
 	waitFor(t, 10*time.Second, "offline message synced", func() bool {
-		_, _, _, ok := a.msgByHdr("m500@silo.test")
+		_, _, _, ok := a.msgByHdr("m500@marshmail.test")
 		return ok
 	})
 }
@@ -96,7 +96,7 @@ func TestManagerJobs(t *testing.T) {
 	jobs := worker.New(worker.Options{Pool: testPool, PollInterval: 200 * time.Millisecond})
 	a := mb.account(mb.pass)
 	deps := *a.deps
-	m := silosync.NewManager(deps)
+	m := marshmailsync.NewManager(deps)
 	m.RegisterJobs(jobs)
 	jobsDone := make(chan struct{})
 	mDone := make(chan struct{})

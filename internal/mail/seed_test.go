@@ -10,8 +10,8 @@ import (
 	"time"
 )
 
-// seedDir is the dev corpus of the silo repository (sibling checkout).
-const seedDir = "../../../silo/seed/mail"
+// seedDir is the dev corpus of the marshmail repository (sibling checkout).
+const seedDir = "../../../marshmail/seed/mail"
 
 type seedEntry struct {
 	file, folder, date string

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/silopost/silo-server/internal/search"
+	"github.com/marshmail/marshmail-server/internal/search"
 )
 
 // JobFilterEval is the general job that evaluates the filters of an account

@@ -25,14 +25,14 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
 )
 
 // Errors of the device operations.
 var (
-	// ErrDisabled: push is switched off on the instance (SILO_PUSH_ENABLED).
+	// ErrDisabled: push is switched off on the instance (MARSHMAIL_PUSH_ENABLED).
 	ErrDisabled = errors.New("push: disabled on this instance")
 	// ErrNotBearer: only a bearer session (a native client) has a device.
 	ErrNotBearer = errors.New("push: a bearer session is required")

@@ -18,13 +18,13 @@ RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath \
-    -ldflags="-s -w -X github.com/silopost/silo-server/internal/version.Version=${VERSION}" \
-    -o /out/silo-server ./cmd/silo-server
+    -ldflags="-s -w -X github.com/marshmail/marshmail-server/internal/version.Version=${VERSION}" \
+    -o /out/marshmail-server ./cmd/marshmail-server
 
 # --- prod: distroless, non-root ---
 FROM gcr.io/distroless/static-debian12:nonroot AS prod
-COPY --from=build /out/silo-server /silo-server
+COPY --from=build /out/marshmail-server /marshmail-server
 USER nonroot:nonroot
 EXPOSE 8080
-ENTRYPOINT ["/silo-server"]
+ENTRYPOINT ["/marshmail-server"]
 CMD ["serve"]

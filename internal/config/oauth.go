@@ -15,21 +15,21 @@ const (
 // endpoints for tests against a fake authorization server; leave them empty
 // in production.
 type OAuthConfig struct {
-	GoogleClientID     string `env:"SILO_OAUTH_GOOGLE_CLIENT_ID"`
-	GoogleClientSecret string `env:"SILO_OAUTH_GOOGLE_CLIENT_SECRET"`
-	GoogleAuthURL      string `env:"SILO_OAUTH_GOOGLE_AUTH_URL"`
-	GoogleTokenURL     string `env:"SILO_OAUTH_GOOGLE_TOKEN_URL"`
-	GoogleUserinfoURL  string `env:"SILO_OAUTH_GOOGLE_USERINFO_URL"`
+	GoogleClientID     string `env:"MARSHMAIL_OAUTH_GOOGLE_CLIENT_ID"`
+	GoogleClientSecret string `env:"MARSHMAIL_OAUTH_GOOGLE_CLIENT_SECRET"`
+	GoogleAuthURL      string `env:"MARSHMAIL_OAUTH_GOOGLE_AUTH_URL"`
+	GoogleTokenURL     string `env:"MARSHMAIL_OAUTH_GOOGLE_TOKEN_URL"`
+	GoogleUserinfoURL  string `env:"MARSHMAIL_OAUTH_GOOGLE_USERINFO_URL"`
 
-	MicrosoftClientID     string `env:"SILO_OAUTH_MICROSOFT_CLIENT_ID"`
-	MicrosoftClientSecret string `env:"SILO_OAUTH_MICROSOFT_CLIENT_SECRET"`
+	MicrosoftClientID     string `env:"MARSHMAIL_OAUTH_MICROSOFT_CLIENT_ID"`
+	MicrosoftClientSecret string `env:"MARSHMAIL_OAUTH_MICROSOFT_CLIENT_SECRET"`
 	// MicrosoftTenant is the Entra ID tenant of the endpoints: common (any
 	// work, school or personal account), organizations, consumers or a
 	// tenant id/domain.
-	MicrosoftTenant      string `env:"SILO_OAUTH_MICROSOFT_TENANT" envDefault:"common"`
-	MicrosoftAuthURL     string `env:"SILO_OAUTH_MICROSOFT_AUTH_URL"`
-	MicrosoftTokenURL    string `env:"SILO_OAUTH_MICROSOFT_TOKEN_URL"`
-	MicrosoftUserinfoURL string `env:"SILO_OAUTH_MICROSOFT_USERINFO_URL"`
+	MicrosoftTenant      string `env:"MARSHMAIL_OAUTH_MICROSOFT_TENANT" envDefault:"common"`
+	MicrosoftAuthURL     string `env:"MARSHMAIL_OAUTH_MICROSOFT_AUTH_URL"`
+	MicrosoftTokenURL    string `env:"MARSHMAIL_OAUTH_MICROSOFT_TOKEN_URL"`
+	MicrosoftUserinfoURL string `env:"MARSHMAIL_OAUTH_MICROSOFT_USERINFO_URL"`
 }
 
 // GoogleEnabled reports whether Google sign-in is configured.
@@ -61,7 +61,7 @@ func (o OAuthConfig) validate(errs *[]error) {
 		{"MICROSOFT", o.MicrosoftClientID, o.MicrosoftClientSecret},
 	} {
 		if (p.id == "") != (p.secret == "") {
-			*errs = append(*errs, fmt.Errorf("SILO_OAUTH_%[1]s_CLIENT_ID and SILO_OAUTH_%[1]s_CLIENT_SECRET must be set together", p.name))
+			*errs = append(*errs, fmt.Errorf("MARSHMAIL_OAUTH_%[1]s_CLIENT_ID and MARSHMAIL_OAUTH_%[1]s_CLIENT_SECRET must be set together", p.name))
 		}
 	}
 }

@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/totp"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/totp"
 )
 
 // localMinLogin is MinLoginDuration of the mode local API under test.
@@ -27,7 +27,7 @@ type localEnv struct {
 	host string // Dovecot / SMTP test host, reachable only through the allowlist
 }
 
-// newLocalEnv serves the API in SILO_AUTH_MODE=local with no default mail
+// newLocalEnv serves the API in MARSHMAIL_AUTH_MODE=local with no default mail
 // server; the test servers are reachable through the custom server allowlist.
 func newLocalEnv(t *testing.T) *localEnv {
 	e := newEnv(t)
@@ -141,19 +141,19 @@ func TestLocalModeLogin(t *testing.T) {
 	t.Run("accounts need an explicit host", func(t *testing.T) {
 		lg := l.mustLogin(t, creds("alice@local.test", pw))
 		r := serve(l.h, as(lg, req{method: "POST", path: "/accounts", body: map[string]any{
-			"email": "silo@silo.test", "username": imaptest.User, "password": imaptest.Pass}}))
+			"email": "marshmail@marshmail.test", "username": imaptest.User, "password": imaptest.Pass}}))
 		if r.Code != http.StatusUnprocessableEntity || r.code() != api.CodeValidation {
 			t.Errorf("no host: %d %s", r.Code, r.Body)
 		}
 		// A host outside the allowlist is checked against SSRF rules.
 		r = serve(l.h, as(lg, req{method: "POST", path: "/accounts", body: map[string]any{
-			"email": "silo@silo.test", "username": imaptest.User, "password": imaptest.Pass, "imapHost": "127.0.0.2",
+			"email": "marshmail@marshmail.test", "username": imaptest.User, "password": imaptest.Pass, "imapHost": "127.0.0.2",
 			"imapPort": l.env.cfg.DefaultIMAPPort, "imapTls": "none"}}))
 		if r.Code != http.StatusUnprocessableEntity || r.code() != api.CodeHostNotAllowed {
 			t.Errorf("private host: %d %s", r.Code, r.Body)
 		}
 		r = serve(l.h, as(lg, req{method: "POST", path: "/accounts", body: map[string]any{
-			"email": "silo@silo.test", "username": imaptest.User, "password": imaptest.Pass,
+			"email": "marshmail@marshmail.test", "username": imaptest.User, "password": imaptest.Pass,
 			"imapHost": l.host, "imapPort": l.env.cfg.DefaultIMAPPort, "imapTls": "none",
 			"smtpHost": l.env.cfg.DefaultSMTPHost, "smtpPort": l.env.cfg.DefaultSMTPPort, "smtpTls": "none"}}))
 		if r.Code != http.StatusCreated {
@@ -216,7 +216,7 @@ func TestLocalModeTOTP(t *testing.T) {
 	var setup api.TOTPSetupBody
 	r.json(&setup)
 	if r.Code != http.StatusOK || len(setup.Secret) != 32 ||
-		setup.OTPAuthURL != "otpauth://totp/Silo:"+email+"?secret="+setup.Secret+"&issuer=Silo&algorithm=SHA1&digits=6&period=30" {
+		setup.OTPAuthURL != "otpauth://totp/Marshmail:"+email+"?secret="+setup.Secret+"&issuer=Marshmail&algorithm=SHA1&digits=6&period=30" {
 		t.Fatalf("setup: %d %s", r.Code, r.Body)
 	}
 	secret, err := b32decode(setup.Secret)

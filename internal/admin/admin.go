@@ -13,9 +13,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // Errors returned by the service.
@@ -88,7 +88,7 @@ func (s *Service) User(ctx context.Context, id int64) (UserView, error) {
 	return UserView{User: u, Accounts: accs}, err
 }
 
-// CreateUser adds a user with a Silo password (mode local only). Without a
+// CreateUser adds a user with a Marshmail password (mode local only). Without a
 // password one is generated and returned (shown to the admin once).
 func (s *Service) CreateUser(ctx context.Context, n auth.NewUser) (UserView, string, error) {
 	if !s.auth.Local() {
@@ -114,7 +114,7 @@ type UserPatch struct {
 	Disabled    *bool
 	IsAdmin     *bool
 	DisplayName *string
-	// Password sets a new Silo password (mode local) and signs the user out.
+	// Password sets a new Marshmail password (mode local) and signs the user out.
 	Password *string
 }
 

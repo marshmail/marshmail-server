@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/http/api"
 )
 
 func TestSnoozeThread(t *testing.T) {
@@ -20,14 +20,14 @@ func TestSnoozeThread(t *testing.T) {
 		}
 	}
 	exec(`UPDATE accounts SET keywords_supported = true WHERE id = $1`, m.accID)
-	_, threadID := m.ingest(1, "From: a@silo.test\r\nSubject: Later\r\nMessage-ID: <s1@silo.test>\r\n\r\n")
-	_, other := m.ingest(2, "From: b@silo.test\r\nSubject: Archived\r\nMessage-ID: <s2@silo.test>\r\n\r\n")
+	_, threadID := m.ingest(1, "From: a@marshmail.test\r\nSubject: Later\r\nMessage-ID: <s1@marshmail.test>\r\n\r\n")
+	_, other := m.ingest(2, "From: b@marshmail.test\r\nSubject: Archived\r\nMessage-ID: <s2@marshmail.test>\r\n\r\n")
 	tid := id36("t_", threadID)
 	snooze := func(id string, until time.Time, client string) (resp, api.SnoozeResult) {
 		t.Helper()
 		var out api.SnoozeResult
 		r := serve(m.web, m.as(req{method: "POST", path: "/threads/" + id + "/snooze", body: map[string]any{"until": until.Format(time.RFC3339)},
-			headers: map[string]string{"X-Silo-Client": client}}))
+			headers: map[string]string{"X-Marshmail-Client": client}}))
 		if r.Code == http.StatusOK {
 			r.json(&out)
 		}
@@ -71,7 +71,7 @@ func TestSnoozeThread(t *testing.T) {
 		t.Errorf("snooze items = %d", n)
 	}
 	if n := m.count(`SELECT count(*) FROM jobs WHERE group_id = $1::uuid AND payload->>'op' = 'move' AND payload->>'toRole' = 'snoozed'
-		AND payload->'add' ? '$SiloSnoozed' AND run_at > now()`, *op.OperationID); n != 1 {
+		AND payload->'add' ? '$MarshmailSnoozed' AND run_at > now()`, *op.OperationID); n != 1 {
 		t.Errorf("move jobs to snoozed = %d", n)
 	}
 	if n := m.count(`SELECT count(*) FROM events WHERE type = 'thread.updated' AND payload->>'origin' = 'tab-z' AND payload->>'snoozedUntil' IS NOT NULL`); n == 0 {
@@ -133,17 +133,17 @@ SELECT id, user_id, 'Snoozed', 'Snoozed', 'snoozed', 1 FROM accounts WHERE id = 
 		t.Fatal(err)
 	}
 	exec(`DELETE FROM jobs WHERE group_id = $1::uuid`, *op.OperationID)
-	exec(`UPDATE message_locations SET folder_id = $2, flags = '{\Seen,$SiloSnoozed}' WHERE message_id IN (SELECT id FROM messages WHERE thread_id = $1)`, threadID, snoozed)
+	exec(`UPDATE message_locations SET folder_id = $2, flags = '{\Seen,$MarshmailSnoozed}' WHERE message_id IN (SELECT id FROM messages WHERE thread_id = $1)`, threadID, snoozed)
 	exec(`UPDATE messages SET is_unread = false WHERE thread_id = $1`, threadID)
 	var woke api.SnoozeResult
-	r = serve(m.web, m.as(req{method: "DELETE", path: "/threads/" + tid + "/snooze", headers: map[string]string{"X-Silo-Client": "tab-w"}}))
+	r = serve(m.web, m.as(req{method: "DELETE", path: "/threads/" + tid + "/snooze", headers: map[string]string{"X-Marshmail-Client": "tab-w"}}))
 	r.json(&woke)
 	if r.Code != http.StatusOK || !slices.Contains(woke.Thread.LabelIDs, "INBOX") || !slices.Contains(woke.Thread.LabelIDs, "UNREAD") ||
 		slices.Contains(woke.Thread.LabelIDs, "SNOOZED") || woke.Thread.SnoozedUntil != nil || woke.OperationID != nil || woke.UndoUntil != nil {
 		t.Fatalf("unsnooze: %d %s", r.Code, r.Body)
 	}
 	if n := m.count(`SELECT count(*) FROM jobs WHERE account_id = $1 AND payload->>'op' = 'move' AND payload->>'toRole' = 'inbox'
-		AND payload->'remove' ? '\Seen' AND payload->'remove' ? '$SiloSnoozed' AND run_at <= now()`, m.accID); n != 1 {
+		AND payload->'remove' ? '\Seen' AND payload->'remove' ? '$MarshmailSnoozed' AND payload->'remove' ? '$SiloSnoozed' AND run_at <= now()`, m.accID); n != 1 {
 		t.Errorf("wake move jobs = %d", n)
 	}
 	if n := m.count(`SELECT count(*) FROM threads WHERE id = $1 AND sort_at > last_message_at`, threadID); n != 1 {

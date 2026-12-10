@@ -15,33 +15,33 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/store"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
 )
 
-const userUsage = `usage: silo-server user <action> [flags]
+const userUsage = `usage: marshmail-server user <action> [flags]
 
 actions:
   add --email X [--name N] [--admin] [--password-stdin]
         create a user; in mode local the password is read from stdin or
         generated (24 characters, printed once); in mode imap no password is
         stored (the user signs in with the mailbox)
-  passwd --email X     set the Silo password from stdin (mode local)
+  passwd --email X     set the Marshmail password from stdin (mode local)
   admin --email X --set=true|false
         grant or revoke admin rights (both modes)
   list                 list users`
 
-// userCmd implements `silo-server user ...`. It needs SILO_DATABASE_URL and
-// reads SILO_AUTH_MODE.
+// userCmd implements `marshmail-server user ...`. It needs MARSHMAIL_DATABASE_URL and
+// reads MARSHMAIL_AUTH_MODE.
 func userCmd(ctx context.Context, args []string) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return fmt.Errorf("config: %w", err)
 	}
 	if cfg.DatabaseURL == "" {
-		return errors.New("SILO_DATABASE_URL is required")
+		return errors.New("MARSHMAIL_DATABASE_URL is required")
 	}
 	pool, err := store.Connect(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -92,7 +92,7 @@ func runUser(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, args []
 		generated := false
 		switch {
 		case *pwStdin && !local:
-			return errors.New("user add: --password-stdin needs SILO_AUTH_MODE=local (mode imap uses the mailbox password)")
+			return errors.New("user add: --password-stdin needs MARSHMAIL_AUTH_MODE=local (mode imap uses the mailbox password)")
 		case *pwStdin:
 			p, err := readPassword(stdin)
 			if err != nil {
@@ -118,7 +118,7 @@ func runUser(ctx context.Context, pool *pgxpool.Pool, cfg config.Config, args []
 
 	case "passwd":
 		if !local {
-			return errors.New("user passwd: Silo passwords exist only with SILO_AUTH_MODE=local")
+			return errors.New("user passwd: Marshmail passwords exist only with MARSHMAIL_AUTH_MODE=local")
 		}
 		if err := needEmail(); err != nil {
 			return err

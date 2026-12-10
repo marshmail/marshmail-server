@@ -2,6 +2,7 @@ package backup
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -15,29 +16,29 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/blob"
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/secrets"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // Errors of Import.
 var (
-	ErrFormat     = errors.New("backup: not a Silo metadata export")
+	ErrFormat     = errors.New("backup: not a Marshmail metadata export")
 	ErrUserExists = errors.New("backup: user already exists (use --merge)")
 )
 
 // ImportOptions configure Import.
 type ImportOptions struct {
-	Keys  *secrets.Keyring // must hold the SILO_SECRET_KEY of the export
+	Keys  *secrets.Keyring // must hold the MARSHMAIL_SECRET_KEY of the export
 	Blobs blob.BlobStore   // receives the draft blobs
 	// Merge imports into existing users: accounts found by key get the
 	// exported configuration, labels are upserted by name, assignments,
 	// snoozes, filters, contacts and search history are added (nothing is
-	// duplicated), drafts already present (silo_draft_id) are skipped.
+	// duplicated), drafts already present (marshmail_draft_id) are skipped.
 	// Without Merge an existing user is an error.
 	Merge bool
 	// Now replaces time.Now (tests).
@@ -67,7 +68,7 @@ type document struct {
 // metadata_restore job as the messages arrive.
 func Import(ctx context.Context, pool *pgxpool.Pool, r io.Reader, o ImportOptions) (*Stats, error) {
 	if o.Keys == nil {
-		return nil, errors.New("backup: import needs the secret key of the export (SILO_SECRET_KEY)")
+		return nil, errors.New("backup: import needs the secret key of the export (MARSHMAIL_SECRET_KEY)")
 	}
 	if o.Now == nil {
 		o.Now = time.Now
@@ -108,7 +109,7 @@ func parse(ctx context.Context, r io.Reader, store blob.BlobStore, st *Stats) (*
 			if err := dec.Decode(&doc.header.Format); err != nil {
 				return nil, err
 			}
-			if doc.header.Format != Format {
+			if doc.header.Format != Format && doc.header.Format != legacyFormat {
 				return nil, fmt.Errorf("%w: format %q", ErrFormat, doc.header.Format)
 			}
 			sawFormat = true
@@ -154,6 +155,14 @@ func parse(ctx context.Context, r io.Reader, store blob.BlobStore, st *Stats) (*
 	}
 	if doc.header.Version < 1 {
 		return nil, fmt.Errorf("%w: no version", ErrFormat)
+	}
+	for i := range doc.drafts {
+		d := &doc.drafts[i]
+		d.MarshmailDraftID, d.LegacyDraftID = cmp.Or(d.MarshmailDraftID, d.LegacyDraftID), ""
+	}
+	for i := range doc.outbound {
+		o := &doc.outbound[i]
+		o.MarshmailDraftID, o.LegacyDraftID = cmp.Or(o.MarshmailDraftID, o.LegacyDraftID), ""
 	}
 	return doc, nil
 }
@@ -271,7 +280,7 @@ type importer struct {
 	newUsers map[string]bool      // created by this import
 	accounts map[AccountRef]int64 // key (user lower-cased) -> id
 	accUser  map[int64]int64      // account -> user
-	drafts   map[string]int64     // silo_draft_id -> message id (imported now)
+	drafts   map[string]int64     // marshmail_draft_id -> message id (imported now)
 	refresh  map[int64][]int64    // account -> local messages to derive
 	blobOK   map[string]bool      // blob usable (registered or present in the store)
 	restore  []int64              // accounts that get a metadata_restore job
@@ -334,9 +343,9 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
 			return fmt.Errorf("backup: insert user %s: %w", u.Email, err)
 		}
 		if u.TOTPSecretEnc != nil {
-			plain, err := im.o.Keys.Decrypt(u.TOTPSecretEnc, TOTPAAD(u.Email))
+			plain, err := im.o.Keys.Decrypt(u.TOTPSecretEnc, TOTPAAD(im.doc.header.Format, u.Email))
 			if err != nil {
-				return fmt.Errorf("backup: TOTP secret of %s does not decrypt (another SILO_SECRET_KEY?): %w", u.Email, err)
+				return fmt.Errorf("backup: TOTP secret of %s does not decrypt (another MARSHMAIL_SECRET_KEY?): %w", u.Email, err)
 			}
 			sealed, err := im.o.Keys.Encrypt(plain, []byte(strconv.FormatInt(id, 10)))
 			if err != nil {
@@ -385,9 +394,9 @@ func (im *importer) importAccounts() error {
 			im.st.warn("account %s/%s: user %s is not in the export; skipped", a.IMAPHost, a.Username, a.User)
 			continue
 		}
-		plain, err := im.o.Keys.Decrypt(a.SecretEnc, AccountAAD(a.AccountRef))
+		plain, err := im.o.Keys.Decrypt(a.SecretEnc, AccountAAD(im.doc.header.Format, a.AccountRef))
 		if err != nil {
-			return fmt.Errorf("backup: secret of account %s/%s does not decrypt (the import needs the SILO_SECRET_KEY of the export): %w",
+			return fmt.Errorf("backup: secret of account %s/%s does not decrypt (the import needs the MARSHMAIL_SECRET_KEY of the export): %w",
 				a.IMAPHost, a.Username, err)
 		}
 		mapping := a.FolderMapping
@@ -735,7 +744,7 @@ func (im *importer) importDrafts() error {
 		}
 		uid := im.accUser[acc]
 		var exists bool
-		if err := im.tx.QueryRow(im.ctx, `SELECT EXISTS (SELECT 1 FROM drafts WHERE silo_draft_id = $1)`, d.SiloDraftID).Scan(&exists); err != nil {
+		if err := im.tx.QueryRow(im.ctx, `SELECT EXISTS (SELECT 1 FROM drafts WHERE marshmail_draft_id = $1)`, d.MarshmailDraftID).Scan(&exists); err != nil {
 			return err
 		}
 		if exists {
@@ -767,13 +776,13 @@ func (im *importer) importDrafts() error {
 			inReplyTo = *d.InReplyTo
 		}
 		msgID, _, err := mail.CreateDraftMessage(im.ctx, im.tx, mail.NewDraft{
-			AccountID: acc, UserID: uid, ThreadID: threadID, MessageIDHdr: d.MessageIDHdr, SiloDraftID: d.SiloDraftID,
+			AccountID: acc, UserID: uid, ThreadID: threadID, MessageIDHdr: d.MessageIDHdr, MarshmailDraftID: d.MarshmailDraftID,
 			InReplyTo: inReplyTo, Refs: d.References,
 			DraftFields: mail.DraftFields{From: mail.Address{Email: d.FromEmail, Name: d.FromName},
 				To: addrs(d.To), Cc: addrs(d.Cc), Bcc: addrs(d.Bcc), Subject: d.Subject, BodyHTML: d.BodyHTML, HasAttachments: hasAtt},
 		})
 		if err != nil {
-			return fmt.Errorf("backup: draft %s: %w", d.SiloDraftID, err)
+			return fmt.Errorf("backup: draft %s: %w", d.MarshmailDraftID, err)
 		}
 		if _, err := im.tx.Exec(im.ctx, `UPDATE messages SET internal_date = $3 WHERE id = $1 AND user_id = $2`, msgID, uid, d.InternalDate); err != nil {
 			return err
@@ -790,7 +799,7 @@ WHERE id = $1 AND user_id = $2`, msgID, uid, sha); err != nil {
 					return err
 				}
 			} else {
-				im.st.warn("draft %s: stored message %s is not available", d.SiloDraftID, *d.RawSHA256)
+				im.st.warn("draft %s: stored message %s is not available", d.MarshmailDraftID, *d.RawSHA256)
 			}
 		}
 		listed := []int64{}
@@ -804,7 +813,7 @@ WHERE id = $1 AND user_id = $2`, msgID, uid, sha); err != nil {
 				if ok {
 					sha, _ = hex.DecodeString(*a.SHA256)
 				} else {
-					im.st.warn("draft %s: attachment %q (%s) has no content", d.SiloDraftID, a.Filename, *a.SHA256)
+					im.st.warn("draft %s: attachment %q (%s) has no content", d.MarshmailDraftID, a.Filename, *a.SHA256)
 				}
 			}
 			var id int64
@@ -824,13 +833,13 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, msgID, uid, sha, a.Fi
 		}
 		if _, err := im.tx.Exec(im.ctx, `
 INSERT INTO drafts (message_id, user_id, account_id, to_addrs, cc_addrs, bcc_addrs, subject, body_html, body_json,
-  in_reply_to_message_id, attachment_ids, version, updated_at, server_synced_version, silo_draft_id)
+  in_reply_to_message_id, attachment_ids, version, updated_at, server_synced_version, marshmail_draft_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
 			msgID, uid, acc, rawOr(d.To, "[]"), rawOr(d.Cc, "[]"), rawOr(d.Bcc, "[]"), d.Subject, d.BodyHTML, bodyJSON,
-			replyTo, listed, max(d.Version, 1), d.UpdatedAt, d.ServerSyncedVersion, d.SiloDraftID); err != nil {
-			return fmt.Errorf("backup: insert draft %s: %w", d.SiloDraftID, err)
+			replyTo, listed, max(d.Version, 1), d.UpdatedAt, d.ServerSyncedVersion, d.MarshmailDraftID); err != nil {
+			return fmt.Errorf("backup: insert draft %s: %w", d.MarshmailDraftID, err)
 		}
-		im.drafts[d.SiloDraftID] = msgID
+		im.drafts[d.MarshmailDraftID] = msgID
 		im.refresh[acc] = append(im.refresh[acc], msgID)
 		im.st.Drafts++
 	}
@@ -854,7 +863,7 @@ func (im *importer) importOutbound() error {
 		if !ok {
 			continue
 		}
-		msgID, ok := im.drafts[o.SiloDraftID]
+		msgID, ok := im.drafts[o.MarshmailDraftID]
 		if !ok {
 			continue // not imported now (merge) or unknown
 		}
@@ -863,7 +872,7 @@ func (im *importer) importOutbound() error {
 			return err
 		}
 		if !hasRaw {
-			im.st.warn("queued message %s has no stored content; restored as a draft", o.SiloDraftID)
+			im.st.warn("queued message %s has no stored content; restored as a draft", o.MarshmailDraftID)
 			continue
 		}
 		var id int64

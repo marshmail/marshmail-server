@@ -10,8 +10,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
 )
 
 // User is the signed-in user.
@@ -35,14 +35,14 @@ type Settings struct {
 	DesktopNotifications     bool       `json:"desktopNotifications" doc:"Whether the user wants desktop/system notifications of new mail; each client asks the system for its own permission."`
 	Language                 string     `json:"language" enum:"en,pl" doc:"UI language shared by every client of the user (BCP 47 code of a supported language); en until the user chooses one."`
 	TrustedImageSenders      []string   `json:"trustedImageSenders" nullable:"false" doc:"Sender addresses (lowercase) whose messages show external images without asking; always an array."`
-	Theme                    string     `json:"theme" enum:"default,dark,soft-gray,blue,lavender,rose,mint,seafoam" doc:"Colour theme of the silo-web client; other clients may ignore it. default until the user chooses one."`
+	Theme                    string     `json:"theme" enum:"default,dark,soft-gray,blue,lavender,rose,mint,seafoam" doc:"Colour theme of the marshmail-web client; other clients may ignore it. default until the user chooses one."`
 	UpdatedAt                *time.Time `json:"updatedAt" doc:"Time of the last PATCH /settings; null before the first one."`
 }
 
 // SessionBody is the state of the signed-in user.
 type SessionBody struct {
 	User      User      `json:"user"`
-	CSRFToken string    `json:"csrfToken" doc:"Send as X-Silo-CSRF on every mutating request (cookie sessions only)."`
+	CSRFToken string    `json:"csrfToken" doc:"Send as X-Marshmail-CSRF on every mutating request (cookie sessions only)."`
 	Token     string    `json:"token,omitempty" doc:"Bearer token of a session opened with client.kind=bearer; returned once, by POST /session only."`
 	Settings  Settings  `json:"settings"`
 	Accounts  []Account `json:"accounts"`
@@ -63,7 +63,7 @@ type SessionInfo struct {
 
 type loginInput struct {
 	Body struct {
-		Email    string       `json:"email" minLength:"1" maxLength:"254" doc:"Mailbox address (or local part, per SILO_DEFAULT_LOGIN_FORMAT)."`
+		Email    string       `json:"email" minLength:"1" maxLength:"254" doc:"Mailbox address (or local part, per MARSHMAIL_DEFAULT_LOGIN_FORMAT)."`
 		Password string       `json:"password" minLength:"1" maxLength:"1024"`
 		Client   *LoginClient `json:"client,omitempty" doc:"Kind of session to open; a browser cookie session when omitted."`
 		TOTPCode string       `json:"totpCode,omitempty" maxLength:"32" doc:"Mode local: 6-digit TOTP code or a backup code, for users with TOTP enabled (send it after a 401 totp_required)."`
@@ -132,11 +132,11 @@ func (d *deps) registerSession(a huma.API) {
 		Description: "In imap mode the credentials are verified with LOGIN on the default mail server. " +
 			"A new user and first account are created on first success. When the mail server is " +
 			"unreachable, a known user with the right password is let in and the account reports state `backoff`. " +
-			"In local mode the Silo password is checked (no mail server, no user or account is created); a user with TOTP " +
+			"In local mode the Marshmail password is checked (no mail server, no user or account is created); a user with TOTP " +
 			"enabled must also send totpCode: without it a correct password answers 401 totp_required, with a wrong code " +
 			"401 invalid_credentials (a backup code works once). " +
 			"Every failure answers 401 invalid_credentials after a constant minimum time. " +
-			"Browsers get the silo_session cookie; with client.kind=bearer (native clients) no cookie is set and the " +
+			"Browsers get the marshmail_session cookie; with client.kind=bearer (native clients) no cookie is set and the " +
 			"body carries a token for the Authorization: Bearer header instead (shown once).",
 		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests, http.StatusBadGateway},
 		Middlewares: huma.Middlewares{d.checkOrigin},

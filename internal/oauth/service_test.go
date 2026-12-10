@@ -11,12 +11,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/oauth"
-	"github.com/silopost/silo-server/internal/secrets"
-	"github.com/silopost/silo-server/internal/store"
-	"github.com/silopost/silo-server/internal/testutil/oauthtest"
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/oauth"
+	"github.com/marshmail/marshmail-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/testutil/oauthtest"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
 )
 
 type env struct {
@@ -46,11 +46,11 @@ func newEnv(t *testing.T) *env {
 	}
 	fake := oauthtest.Start(t)
 	e := &env{t: t, pool: pool, ring: ring, fake: fake}
-	e.svc = oauth.New(oauth.Options{Pool: pool, Keys: ring, PublicURL: "https://mail.silo.test/", Providers: oauth.NewProviders(config.OAuthConfig{
+	e.svc = oauth.New(oauth.Options{Pool: pool, Keys: ring, PublicURL: "https://mail.marshmail.test/", Providers: oauth.NewProviders(config.OAuthConfig{
 		GoogleClientID: oauthtest.ClientID, GoogleClientSecret: oauthtest.ClientSecret,
 		GoogleAuthURL: fake.URL + "/authorize", GoogleTokenURL: fake.URL + "/token", GoogleUserinfoURL: fake.URL + "/userinfo",
 	})})
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('u@silo.test') RETURNING id`).Scan(&e.user); err != nil {
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('u@marshmail.test') RETURNING id`).Scan(&e.user); err != nil {
 		t.Fatal(err)
 	}
 	return e
@@ -113,12 +113,12 @@ func TestFlow(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	g := e.signIn(oauth.StartRequest{UserID: e.user, ReturnTo: "/settings/accounts"})
-	if g.UserID != e.user || g.Email != "oauth@silo.test" || g.Name != "OAuth User" || g.ReturnTo != "/settings/accounts" ||
+	if g.UserID != e.user || g.Email != "oauth@marshmail.test" || g.Name != "OAuth User" || g.ReturnTo != "/settings/accounts" ||
 		g.AccountID != 0 || g.Token.RefreshToken == "" || g.Provider.AccountProvider != "gmail" {
 		t.Fatalf("grant = %+v", g)
 	}
 	q := e.fake.LastAuthorize()
-	if q.Get("redirect_uri") != "https://mail.silo.test/api/v1/oauth/google/callback" || q.Get("access_type") != "offline" ||
+	if q.Get("redirect_uri") != "https://mail.marshmail.test/api/v1/oauth/google/callback" || q.Get("access_type") != "offline" ||
 		q.Get("prompt") != "consent" || q.Get("scope") != "https://mail.google.com/ openid email" || q.Get("code_challenge_method") != "S256" {
 		t.Fatalf("authorize query = %v", q)
 	}
@@ -128,15 +128,15 @@ func TestFlow(t *testing.T) {
 	}
 
 	// The address comes from userinfo when the id_token has none.
-	e.fake.Set(func(s *oauthtest.Server) { s.IDTokenEmail, s.Email = false, "Other@Silo.test" })
-	if g := e.signIn(oauth.StartRequest{UserID: e.user, AccountID: 0}); g.Email != "other@silo.test" {
+	e.fake.Set(func(s *oauthtest.Server) { s.IDTokenEmail, s.Email = false, "Other@Marshmail.test" })
+	if g := e.signIn(oauth.StartRequest{UserID: e.user, AccountID: 0}); g.Email != "other@marshmail.test" {
 		t.Fatalf("email from userinfo = %q", g.Email)
 	}
 
 	// Re-authorization keeps the account and offers its address.
 	acc := e.account(g)
-	g2 := e.signIn(oauth.StartRequest{UserID: e.user, AccountID: acc, LoginHint: "other@silo.test"})
-	if g2.AccountID != acc || e.fake.LastAuthorize().Get("login_hint") != "other@silo.test" {
+	g2 := e.signIn(oauth.StartRequest{UserID: e.user, AccountID: acc, LoginHint: "other@marshmail.test"})
+	if g2.AccountID != acc || e.fake.LastAuthorize().Get("login_hint") != "other@marshmail.test" {
 		t.Fatalf("reauth grant account %d, hint %q", g2.AccountID, e.fake.LastAuthorize().Get("login_hint"))
 	}
 }
@@ -251,7 +251,7 @@ func TestTokenSource(t *testing.T) {
 
 	// A token that expires within the margin is renewed before use.
 	e.fake.Set(func(s *oauthtest.Server) { s.ExpiresIn = 30 })
-	other := oauth.New(oauth.Options{Pool: e.pool, Keys: e.ring, PublicURL: "https://mail.silo.test", Providers: oauth.NewProviders(config.OAuthConfig{
+	other := oauth.New(oauth.Options{Pool: e.pool, Keys: e.ring, PublicURL: "https://mail.marshmail.test", Providers: oauth.NewProviders(config.OAuthConfig{
 		GoogleClientID: oauthtest.ClientID, GoogleClientSecret: oauthtest.ClientSecret, GoogleTokenURL: e.fake.URL + "/token",
 	})})
 	a, _ := other.Token(ctx, acc)
@@ -290,7 +290,7 @@ func TestTokenSource(t *testing.T) {
 	var pw int64
 	if err := e.pool.QueryRow(ctx, `
 INSERT INTO accounts (user_id, email, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, username, secret_enc)
-VALUES ($1, 'p@silo.test', 'h', 993, 'implicit', 'h', 465, 'implicit', 'p', '\x00') RETURNING id`, e.user).Scan(&pw); err != nil {
+VALUES ($1, 'p@marshmail.test', 'h', 993, 'implicit', 'h', 465, 'implicit', 'p', '\x00') RETURNING id`, e.user).Scan(&pw); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.svc.Token(ctx, pw); err == nil {
@@ -303,7 +303,7 @@ VALUES ($1, 'p@silo.test', 'h', 993, 'implicit', 'h', 465, 'implicit', 'p', '\x0
 func TestMicrosoftRefresh(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
-	ms := oauth.New(oauth.Options{Pool: e.pool, Keys: e.ring, PublicURL: "https://mail.silo.test", Providers: oauth.NewProviders(config.OAuthConfig{
+	ms := oauth.New(oauth.Options{Pool: e.pool, Keys: e.ring, PublicURL: "https://mail.marshmail.test", Providers: oauth.NewProviders(config.OAuthConfig{
 		MicrosoftClientID: oauthtest.ClientID, MicrosoftClientSecret: oauthtest.ClientSecret, MicrosoftTenant: "organizations",
 		MicrosoftAuthURL: e.fake.URL + "/authorize", MicrosoftTokenURL: e.fake.URL + "/token",
 	})})

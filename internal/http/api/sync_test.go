@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 func TestSyncEndpoints(t *testing.T) {

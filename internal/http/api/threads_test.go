@@ -11,9 +11,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 func TestThreadModifyEndpoints(t *testing.T) {
@@ -33,7 +33,7 @@ SELECT id, user_id, 'INBOX', 'INBOX', 'inbox', 1 FROM accounts WHERE id = $1 RET
 	err := pgx.BeginFunc(ctx, e.pool, func(tx pgx.Tx) error {
 		res, err := mail.IngestBatch(ctx, tx, accID, inbox, []mail.FetchedMessage{{
 			UID: 1, Size: 100, InternalDate: time.Now(),
-			Header: []byte("From: a@silo.test\r\nSubject: Hello\r\nMessage-ID: <x1@silo.test>\r\n\r\n"),
+			Header: []byte("From: a@marshmail.test\r\nSubject: Hello\r\nMessage-ID: <x1@marshmail.test>\r\n\r\n"),
 		}})
 		if err == nil {
 			threadID = res.Messages[0].ThreadID
@@ -46,7 +46,7 @@ SELECT id, user_id, 'INBOX', 'INBOX', 'inbox', 1 FROM accounts WHERE id = $1 RET
 	tid := "t_" + strconv.FormatInt(threadID, 36)
 
 	var out api.OperationResult
-	r := serve(h, as(req{method: "POST", path: "/threads/modify", headers: map[string]string{"X-Silo-Client": "tab-1"},
+	r := serve(h, as(req{method: "POST", path: "/threads/modify", headers: map[string]string{"X-Marshmail-Client": "tab-1"},
 		body: map[string]any{"ids": []string{tid}, "addLabelIds": []string{"STARRED"}, "removeLabelIds": []string{"UNREAD"}}}))
 	r.json(&out)
 	if r.Code != http.StatusOK || len(out.Threads) != 1 || out.OperationID == nil || out.UndoUntil != nil ||

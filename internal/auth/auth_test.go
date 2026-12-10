@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/silopost/silo-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/config"
 )
 
 func TestPasswordHash(t *testing.T) {

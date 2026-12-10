@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mail"
 )
 
 func TestVerbatimQuote(t *testing.T) {
@@ -21,10 +21,10 @@ func TestVerbatimQuote(t *testing.T) {
 		"unclosed": {`<div><table><tr><td>x`, `<div><table><tbody><tr><td>x</td></tr></tbody></table></div>`},
 		"style": {
 			`<style>body{margin:0}td,.x p{color:red}@media (max-width:600px){html body .m{width:100%}}@font-face{font-family:F;src:url("https://f/x.woff")}@charset "utf-8";</style><p>x</p>`,
-			`<style>.silo_quote{margin:0}.silo_quote td,.silo_quote .x p{color:red}@media (max-width:600px){.silo_quote .m{width:100%}}@font-face{font-family:F;src:url("https://f/x.woff")}</style><p>x</p>`,
+			`<style>.marshmail_quote{margin:0}.marshmail_quote td,.marshmail_quote .x p{color:red}@media (max-width:600px){.marshmail_quote .m{width:100%}}@font-face{font-family:F;src:url("https://f/x.woff")}</style><p>x</p>`,
 		},
 		"surrounding whitespace": {"\n <p>x</p>\n\n\n", `<p>x</p>`},
-		"nested style":           {`<div><style>a{color:red}</style></div>`, `<div><style>.silo_quote a{color:red}</style></div>`},
+		"nested style":           {`<div><style>a{color:red}</style></div>`, `<div><style>.marshmail_quote a{color:red}</style></div>`},
 	} {
 		if got := verbatimQuote(c.in); got != c.want {
 			t.Errorf("%s:\n got %s\nwant %s", name, got, c.want)
@@ -34,18 +34,18 @@ func TestVerbatimQuote(t *testing.T) {
 
 func TestScopeSelectors(t *testing.T) {
 	for in, want := range map[string]string{
-		"body":                       ".silo_quote",
-		"html, body":                 ".silo_quote,.silo_quote",
-		":root td":                   ".silo_quote td",
-		`a[title="x,y"], p:is(b, i)`: `.silo_quote a[title="x,y"],.silo_quote p:is(b, i)`,
-		"#outlook a":                 ".silo_quote #outlook a",
-		"*":                          ".silo_quote *",
+		"body":                       ".marshmail_quote",
+		"html, body":                 ".marshmail_quote,.marshmail_quote",
+		":root td":                   ".marshmail_quote td",
+		`a[title="x,y"], p:is(b, i)`: `.marshmail_quote a[title="x,y"],.marshmail_quote p:is(b, i)`,
+		"#outlook a":                 ".marshmail_quote #outlook a",
+		"*":                          ".marshmail_quote *",
 	} {
 		if got := scopeSelectors(in); got != want {
 			t.Errorf("scopeSelectors(%q) = %q, want %q", in, got, want)
 		}
 	}
-	if got := scopeCSS(`p{content:"}"} q{x:y`); got != `.silo_quote p{content:"}"}.silo_quote q{x:y}` {
+	if got := scopeCSS(`p{content:"}"} q{x:y`); got != `.marshmail_quote p{content:"}"}.marshmail_quote q{x:y}` {
 		t.Errorf("strings and an unclosed block: %q", got)
 	}
 }
@@ -63,9 +63,9 @@ func TestPrefillMarksVerbatimQuotes(t *testing.T) {
 		verbatim bool
 		want     string
 	}{
-		{ModeReply, true, head + `<blockquote class="silo_quote" style="` + quoteStyle + `"><table></table></blockquote>`},
+		{ModeReply, true, head + `<blockquote class="marshmail_quote" style="` + quoteStyle + `"><table></table></blockquote>`},
 		{ModeReplyAll, false, head + `<blockquote><table></table></blockquote>`},
-		{ModeForward, true, `<div class="silo_quote"><table></table></div>`},
+		{ModeForward, true, `<div class="marshmail_quote"><table></table></div>`},
 		{ModeForward, false, `To: me@x.test</p><table></table>`},
 	} {
 		f := prefill(c.mode, "me@x.test", o, "<table></table>", c.verbatim)

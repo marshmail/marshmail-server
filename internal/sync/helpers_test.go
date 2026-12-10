@@ -21,16 +21,16 @@ import (
 	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/blob"
-	"github.com/silopost/silo-server/internal/imapx"
-	"github.com/silopost/silo-server/internal/secrets"
-	"github.com/silopost/silo-server/internal/store"
-	silosync "github.com/silopost/silo-server/internal/sync"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/imapx"
+	"github.com/marshmail/marshmail-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/store"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
 )
 
-// One Postgres container for the package; every test has its own Silo user
+// One Postgres container for the package; every test has its own Marshmail user
 // and account, and (because a Dovecot container holds one mailbox) usually
 // its own Dovecot.
 var (
@@ -77,7 +77,7 @@ func needDB(t *testing.T) {
 		t.Skip("integration test skipped with -short")
 	}
 	if testPool == nil {
-		if os.Getenv("SILO_REQUIRE_DOCKER") == "true" {
+		if os.Getenv("MARSHMAIL_REQUIRE_DOCKER") == "true" {
 			t.Fatalf("postgres container unavailable: %v", dockerError)
 		}
 		t.Skipf("docker unavailable: %v", dockerError)
@@ -148,10 +148,10 @@ func appendMsg(t testing.TB, c *imapclient.Client, mailbox string, raw []byte, f
 // msg builds a message; reply > 0 makes it a reply to message reply.
 func msg(id, reply int, subject string, date time.Time) []byte {
 	var b bytes.Buffer
-	fmt.Fprintf(&b, "From: Sender %d <s%d@silo.test>\r\nTo: silo@silo.test\r\n", id%17, id%17)
-	fmt.Fprintf(&b, "Subject: %s\r\nMessage-ID: <m%d@silo.test>\r\nDate: %s\r\n", subject, id, date.Format(time.RFC1123Z))
+	fmt.Fprintf(&b, "From: Sender %d <s%d@marshmail.test>\r\nTo: marshmail@marshmail.test\r\n", id%17, id%17)
+	fmt.Fprintf(&b, "Subject: %s\r\nMessage-ID: <m%d@marshmail.test>\r\nDate: %s\r\n", subject, id, date.Format(time.RFC1123Z))
 	if reply > 0 {
-		fmt.Fprintf(&b, "In-Reply-To: <m%d@silo.test>\r\nReferences: <m%d@silo.test>\r\n", reply, reply)
+		fmt.Fprintf(&b, "In-Reply-To: <m%d@marshmail.test>\r\nReferences: <m%d@marshmail.test>\r\n", reply, reply)
 	}
 	fmt.Fprintf(&b, "Content-Type: text/plain; charset=utf-8\r\n\r\nBody of message %d.\r\nLine two.\r\n", id)
 	return b.Bytes()
@@ -235,12 +235,12 @@ func (mb *mailbox) populateAged(ageOf func(i, count int) time.Duration, specs ..
 	return recent
 }
 
-// account is a Silo user + account pointed at a mailbox.
+// account is a Marshmail user + account pointed at a mailbox.
 type account struct {
 	t      *testing.T
 	id     int64
 	userID int64
-	deps   *silosync.Deps
+	deps   *marshmailsync.Deps
 }
 
 func (mb *mailbox) account(pass string) *account {
@@ -252,17 +252,17 @@ func newAccount(t *testing.T, host string, port int, user, pass string) *account
 	ctx := context.Background()
 	n := seq.Add(1)
 	a := &account{t: t}
-	must(t, testPool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, fmt.Sprintf("u%d-%d@silo.test", n, time.Now().UnixNano())).Scan(&a.userID))
+	must(t, testPool.QueryRow(ctx, `INSERT INTO users (email) VALUES ($1) RETURNING id`, fmt.Sprintf("u%d-%d@marshmail.test", n, time.Now().UnixNano())).Scan(&a.userID))
 	must(t, testPool.QueryRow(ctx, `
 INSERT INTO accounts (user_id, email, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, username, secret_enc)
-VALUES ($1, 'silo@silo.test', $2, $3, 'none', $2, 25, 'none', $4, '\x00') RETURNING id`, a.userID, host, port, user).Scan(&a.id))
+VALUES ($1, 'marshmail@marshmail.test', $2, $3, 'none', $2, 25, 'none', $4, '\x00') RETURNING id`, a.userID, host, port, user).Scan(&a.id))
 	a.setPassword(pass)
 	blobs, err := blob.NewFSStore(t.TempDir())
 	must(t, err)
-	a.deps = &silosync.Deps{
+	a.deps = &marshmailsync.Deps{
 		Pool: testPool, Keys: keyring, Blobs: blobs,
 		Logger:   slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: testLogLevel()})),
-		Settings: silosync.Settings{MaxConnections: 3, InitialConcurrency: 2, PollInterval: time.Minute, BackfillRate: 50 << 20, MaxMessageBytes: 50 << 20},
+		Settings: marshmailsync.Settings{MaxConnections: 3, InitialConcurrency: 2, PollInterval: time.Minute, BackfillRate: 50 << 20, MaxMessageBytes: 50 << 20},
 		Backoff:  []time.Duration{100 * time.Millisecond, 200 * time.Millisecond},
 	}
 	return a
@@ -287,7 +287,7 @@ func (w testWriter) Write(p []byte) (int, error) {
 
 // running is a started AccountWorker.
 type running struct {
-	w      *silosync.AccountWorker
+	w      *marshmailsync.AccountWorker
 	cancel context.CancelFunc
 	done   chan struct{}
 }
@@ -295,7 +295,7 @@ type running struct {
 func (a *account) start() *running {
 	a.t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &running{w: silosync.NewAccountWorker(a.deps, a.id, nil), cancel: cancel, done: make(chan struct{})}
+	r := &running{w: marshmailsync.NewAccountWorker(a.deps, a.id, nil), cancel: cancel, done: make(chan struct{})}
 	go func() { defer close(r.done); _ = r.w.Run(ctx) }()
 	a.t.Cleanup(r.stop)
 	return r
@@ -543,7 +543,7 @@ func (p *proxy) setUp(up bool) {
 }
 
 func testLogLevel() slog.Level {
-	if os.Getenv("SILO_SYNC_TEST_DEBUG") != "" {
+	if os.Getenv("MARSHMAIL_SYNC_TEST_DEBUG") != "" {
 		return slog.LevelDebug
 	}
 	return slog.LevelInfo

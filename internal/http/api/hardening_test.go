@@ -14,16 +14,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/accounts"
-	"github.com/silopost/silo-server/internal/admin"
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/events"
-	siloHTTP "github.com/silopost/silo-server/internal/http"
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/ops"
-	silosync "github.com/silopost/silo-server/internal/sync"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/accounts"
+	"github.com/marshmail/marshmail-server/internal/admin"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/events"
+	marshmailHTTP "github.com/marshmail/marshmail-server/internal/http"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 // syncBuf is a log sink safe for concurrent writers.
@@ -66,7 +66,7 @@ func newHardEnv(t *testing.T, maxStreams int) *hardEnv {
 
 	authSvc := auth.New(auth.Options{Pool: e.pool, Keys: e.ring, Config: e.cfg, Logger: logger,
 		MinLoginDuration: 20 * time.Millisecond, LoginLimit: auth.Limit{Burst: 1000, Every: time.Second}})
-	h := siloHTTP.NewRouter(siloHTTP.Deps{
+	h := marshmailHTTP.NewRouter(marshmailHTTP.Deps{
 		Logger: logger,
 		// serve() requests come from 192.0.2.1 (httptest), which may then
 		// name the client in X-Forwarded-For.
@@ -74,7 +74,7 @@ func newHardEnv(t *testing.T, maxStreams int) *hardEnv {
 		API: api.Options{
 			Auth: authSvc, Admin: admin.New(e.pool, authSvc),
 			Accounts: accounts.New(accounts.Options{Pool: e.pool, Keys: e.ring, Config: e.cfg}),
-			Sync:     silosync.NewService(e.pool), Ops: ops.NewService(e.pool, 10*time.Second),
+			Sync:     marshmailsync.NewService(e.pool), Ops: ops.NewService(e.pool, 10*time.Second),
 			View: mailview.New(e.pool, nil, nil), Drafts: e.drafts, Events: hub,
 			SSEHeartbeat: 200 * time.Millisecond, PublicURL: publicURL, Logger: logger, MaxStreamsPerUser: maxStreams,
 		},
@@ -93,7 +93,7 @@ func TestSecurityLogAndHeaders(t *testing.T) {
 	if r.Code != http.StatusUnauthorized || r.code() != "invalid_credentials" {
 		t.Fatalf("wrong password: %d %s", r.Code, r.Body)
 	}
-	if want := "event=auth_failed ip=203.0.113.7 path=/api/v1/session login=s***"; !strings.Contains(he.logs.String(), want) {
+	if want := "event=auth_failed ip=203.0.113.7 path=/api/v1/session login=m***"; !strings.Contains(he.logs.String(), want) {
 		t.Errorf("log lacks %q:\n%s", want, he.logs)
 	}
 
@@ -111,7 +111,7 @@ func TestSecurityLogAndHeaders(t *testing.T) {
 	if r.Code != http.StatusForbidden || r.code() != "csrf_failed" {
 		t.Fatalf("no csrf: %d %s", r.Code, r.Body)
 	}
-	if want := "event=csrf_rejected ip=192.0.2.1 path=/api/v1/session login=s***@silo.test"; !strings.Contains(he.logs.String(), want) {
+	if want := "event=csrf_rejected ip=192.0.2.1 path=/api/v1/session login=m***@marshmail.test"; !strings.Contains(he.logs.String(), want) {
 		t.Errorf("log lacks %q:\n%s", want, he.logs)
 	}
 
@@ -162,7 +162,7 @@ func TestEventStreamLimit(t *testing.T) {
 	if res.StatusCode != http.StatusOK || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream") || string(body) != want {
 		t.Fatalf("third stream: %d %v %q", res.StatusCode, res.Header, body)
 	}
-	if !strings.Contains(he.logs.String(), "event=rate_limited ip=127.0.0.1 path=/api/v1/events login=s***@silo.test") {
+	if !strings.Contains(he.logs.String(), "event=rate_limited ip=127.0.0.1 path=/api/v1/events login=m***@marshmail.test") {
 		t.Errorf("refused stream not logged:\n%s", he.logs)
 	}
 	// Closing a stream frees its slot: the next one is a real stream.
@@ -238,11 +238,11 @@ func TestEventStreamEndsWithSession(t *testing.T) {
 		default:
 		}
 		start := time.Now()
-		if _, err := he.pool.Exec(context.Background(), `UPDATE users SET disabled_at = now() WHERE email = 'silo@silo.test'`); err != nil {
+		if _, err := he.pool.Exec(context.Background(), `UPDATE users SET disabled_at = now() WHERE email = 'marshmail@marshmail.test'`); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
-			_, _ = he.pool.Exec(context.Background(), `UPDATE users SET disabled_at = NULL WHERE email = 'silo@silo.test'`)
+			_, _ = he.pool.Exec(context.Background(), `UPDATE users SET disabled_at = NULL WHERE email = 'marshmail@marshmail.test'`)
 		})
 		expired(t, s, start)
 	})

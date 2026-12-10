@@ -3,7 +3,7 @@ package store
 import (
 	"testing"
 
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
 )
 
 // newPostgres starts a throwaway postgres:17 container and returns its URL.

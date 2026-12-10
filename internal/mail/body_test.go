@@ -10,8 +10,8 @@ import (
 	"github.com/emersion/go-imap/v2"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/blob"
-	silomail "github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	marshmail "github.com/marshmail/marshmail-server/internal/mail"
 )
 
 func mimeMessage() []byte {
@@ -19,7 +19,7 @@ func mimeMessage() []byte {
 	var b strings.Builder
 	w := func(s string) { b.WriteString(strings.ReplaceAll(s, "\n", "\r\n")) }
 	w("From: =?UTF-8?Q?Za=C5=BC=C3=B3=C5=82=C4=87?= <anna@example.com>\n")
-	w("To: dev@silo.test\nSubject: Faktura i zalacznik\nDate: Mon, 02 Nov 2026 09:00:00 +0000\nMessage-ID: <mime1@example.com>\n")
+	w("To: dev@marshmail.test\nSubject: Faktura i zalacznik\nDate: Mon, 02 Nov 2026 09:00:00 +0000\nMessage-ID: <mime1@example.com>\n")
 	w("MIME-Version: 1.0\nContent-Type: multipart/mixed; boundary=\"outer\"\n\n")
 	w("--outer\nContent-Type: multipart/alternative; boundary=\"alt\"\n\n")
 	w("--alt\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: quoted-printable\n\n")
@@ -46,7 +46,7 @@ func mimeStructure() imap.BodyStructure {
 }
 
 func TestParseBody(t *testing.T) {
-	p := silomail.ParseBody(mimeMessage())
+	p := marshmail.ParseBody(mimeMessage())
 	if p.ParseError != "" {
 		t.Fatalf("parse error: %s", p.ParseError)
 	}
@@ -62,12 +62,12 @@ func TestParseBody(t *testing.T) {
 	}
 	// HTML only.
 	html := []byte("From: a@example.com\r\nSubject: h\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<style>p{}</style><p>Jeden</p><p>Dwa &amp; trzy</p>")
-	if p := silomail.ParseBody(html); p.Text != "Jeden\n\nDwa & trzy" && p.Text != "Jeden\nDwa & trzy" {
+	if p := marshmail.ParseBody(html); p.Text != "Jeden\n\nDwa & trzy" && p.Text != "Jeden\nDwa & trzy" {
 		t.Fatalf("html text = %q", p.Text)
 	}
 	// Garbage never panics and reports nothing fatal.
-	_ = silomail.ParseBody([]byte("\x00\x01 not a message"))
-	_ = silomail.ParseBody(nil)
+	_ = marshmail.ParseBody([]byte("\x00\x01 not a message"))
+	_ = marshmail.ParseBody(nil)
 }
 
 func TestIngestBodyAndPurge(t *testing.T) {
@@ -100,7 +100,7 @@ func TestIngestBodyAndPurge(t *testing.T) {
 
 	ingestBody := func() {
 		must(t, e.tx(func(tx pgx.Tx) error {
-			_, err := silomail.IngestBody(e.ctx, tx, store, mid, raw)
+			_, err := marshmail.IngestBody(e.ctx, tx, store, mid, raw)
 			return err
 		}))
 	}
@@ -139,13 +139,13 @@ func TestIngestBodyAndPurge(t *testing.T) {
 
 	// The message disappears from the server; PurgeOrphans releases the blobs.
 	must(t, e.tx(func(tx pgx.Tx) error {
-		_, err := silomail.LocationVanished(e.ctx, tx, e.folders["INBOX"], []uint32{m.UID})
+		_, err := marshmail.LocationVanished(e.ctx, tx, e.folders["INBOX"], []uint32{m.UID})
 		return err
 	}))
-	var pr *silomail.PurgeResult
+	var pr *marshmail.PurgeResult
 	purge := func(older time.Time) {
 		must(t, e.tx(func(tx pgx.Tx) (err error) {
-			pr, err = silomail.PurgeOrphans(e.ctx, tx, e.accountID, older)
+			pr, err = marshmail.PurgeOrphans(e.ctx, tx, e.accountID, older)
 			return err
 		}))
 	}
@@ -180,9 +180,9 @@ func bytesHex(b []byte) string {
 
 func TestParseErrorDoesNotBlock(t *testing.T) {
 	e := newEnv(t)
-	bad := silomail.FetchedMessage{UID: 1, Size: 42, InternalDate: baseTime, Header: []byte("Date: not a date\r\nFrom: <<<broken\r\nSubject: ok\r\n\r\n")}
+	bad := marshmail.FetchedMessage{UID: 1, Size: 42, InternalDate: baseTime, Header: []byte("Date: not a date\r\nFrom: <<<broken\r\nSubject: ok\r\n\r\n")}
 	e.ingest("INBOX", bad)
-	empty := silomail.FetchedMessage{UID: 2, Size: 10, InternalDate: baseTime.Add(time.Hour)}
+	empty := marshmail.FetchedMessage{UID: 2, Size: 10, InternalDate: baseTime.Add(time.Hour)}
 	res := e.ingest("INBOX", empty)
 	if len(res.Messages) != 1 {
 		t.Fatalf("result = %+v", res)

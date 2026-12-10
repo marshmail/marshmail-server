@@ -7,9 +7,9 @@ import (
 
 // HeaderOptions configure SecurityHeaders.
 type HeaderOptions struct {
-	// PublicURL is SILO_PUBLIC_URL; HSTS is sent only when it is https.
+	// PublicURL is MARSHMAIL_PUBLIC_URL; HSTS is sent only when it is https.
 	PublicURL string
-	// HSTS is SILO_HSTS (default true): Strict-Transport-Security on an https
+	// HSTS is MARSHMAIL_HSTS (default true): Strict-Transport-Security on an https
 	// instance. Turn it off when the proxy in front already sends it.
 	HSTS bool
 }

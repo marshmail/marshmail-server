@@ -18,11 +18,11 @@ import (
 	"golang.org/x/image/draw"
 	"golang.org/x/image/webp"
 
-	"github.com/silopost/silo-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/blob"
 )
 
-// ErrThumbnailUnsupported means the attachment is not an image Silo can make a
-// thumbnail of (plan 5.1; PDF needs a renderer that Silo, built without cgo,
+// ErrThumbnailUnsupported means the attachment is not an image Marshmail can make a
+// thumbnail of (plan 5.1; PDF needs a renderer that Marshmail, built without cgo,
 // does not have), or the picture cannot be decoded or is too large.
 var ErrThumbnailUnsupported = errors.New("mailview: no thumbnail for this attachment")
 

@@ -23,8 +23,8 @@ import (
 
 // Client credentials the server accepts.
 const (
-	ClientID     = "silo-test-client"
-	ClientSecret = "silo-test-secret"
+	ClientID     = "marshmail-test-client"
+	ClientSecret = "marshmail-test-secret"
 )
 
 // Server is the fake provider. Configure the exported fields before use;
@@ -63,7 +63,7 @@ type grant struct{ challenge, redirect, email string }
 // listens on all interfaces so that the host gateway reaches it.
 func Start(t *testing.T) *Server {
 	t.Helper()
-	s := &Server{Email: "oauth@silo.test", Name: "OAuth User", IDTokenEmail: true, ExpiresIn: 3600,
+	s := &Server{Email: "oauth@marshmail.test", Name: "OAuth User", IDTokenEmail: true, ExpiresIn: 3600,
 		codes: map[string]grant{}, refresh: map[string]string{}, access: map[string]string{}}
 	addr := "127.0.0.1:0"
 	if runtime.GOOS == "linux" {
@@ -257,7 +257,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(out)
 }
 
-// IDToken builds an unsigned JWT ("alg":"none") with the given claims; Silo
+// IDToken builds an unsigned JWT ("alg":"none") with the given claims; Marshmail
 // reads only the payload of an id_token from the token endpoint.
 func IDToken(claims map[string]any) string {
 	enc := func(v any) string {

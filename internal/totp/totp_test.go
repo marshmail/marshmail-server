@@ -77,15 +77,15 @@ func TestSecretAndURL(t *testing.T) {
 	if err != nil || string(back) != string(s) {
 		t.Fatal("round trip failed")
 	}
-	u, err := url.Parse(URL("Silo", "ala@example.com", s))
+	u, err := url.Parse(URL("Marshmail", "ala@example.com", s))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Scheme != "otpauth" || u.Host != "totp" || u.Path != "/Silo:ala@example.com" {
+	if u.Scheme != "otpauth" || u.Host != "totp" || u.Path != "/Marshmail:ala@example.com" {
 		t.Errorf("url %s", u)
 	}
 	q := u.Query()
-	if q.Get("secret") != enc || q.Get("issuer") != "Silo" || q.Get("algorithm") != "SHA1" ||
+	if q.Get("secret") != enc || q.Get("issuer") != "Marshmail" || q.Get("algorithm") != "SHA1" ||
 		q.Get("digits") != "6" || q.Get("period") != "30" {
 		t.Errorf("query %v", q)
 	}

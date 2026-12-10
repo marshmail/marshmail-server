@@ -16,7 +16,7 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 )
 
-// S3Options configure an S3Store (SILO_BLOB_S3_*).
+// S3Options configure an S3Store (MARSHMAIL_BLOB_S3_*).
 type S3Options struct {
 	// Endpoint is host:port, or a URL whose scheme (http/https) overrides
 	// UseSSL.
@@ -25,7 +25,7 @@ type S3Options struct {
 	AccessKey string
 	SecretKey string
 	Region    string // default us-east-1
-	// Prefix is prepended to every object key ("silo" -> silo/ab/cd/<sha>).
+	// Prefix is prepended to every object key ("marshmail" -> marshmail/ab/cd/<sha>).
 	Prefix string
 	UseSSL bool
 	// PathStyle addresses the bucket in the path (MinIO) instead of the
@@ -121,7 +121,7 @@ func isNoSuchKey(err error) bool {
 // Put spools r to a temporary file while hashing it (the key is known only
 // at the end), then uploads it unless the object exists already.
 func (s *S3Store) Put(ctx context.Context, r io.Reader) (string, int64, error) {
-	tmp, err := os.CreateTemp(s.tmp, "silo-s3-*")
+	tmp, err := os.CreateTemp(s.tmp, "marshmail-s3-*")
 	if err != nil {
 		return "", 0, fmt.Errorf("blob: create temp: %w", err)
 	}

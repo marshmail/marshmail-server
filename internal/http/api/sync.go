@@ -9,7 +9,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	silosync "github.com/silopost/silo-server/internal/sync"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
 )
 
 // SyncProgress is the initial sync progress (same shape as the
@@ -70,7 +70,7 @@ type resyncInput struct {
 // FolderChange is one entry of PUT /accounts/{id}/folders.
 type FolderChange struct {
 	ID       string  `json:"id" example:"f_3"`
-	Role     *string `json:"role,omitempty" enum:"sent,drafts,trash,junk,archive,all,snoozed,user" doc:"Manual role; wins over SPECIAL-USE and names. One folder per role. snoozed: the folder of snoozed mail (Silo creates Snoozed on the first snooze when no folder has the role)."`
+	Role     *string `json:"role,omitempty" enum:"sent,drafts,trash,junk,archive,all,snoozed,user" doc:"Manual role; wins over SPECIAL-USE and names. One folder per role. snoozed: the folder of snoozed mail (Marshmail creates Snoozed on the first snooze when no folder has the role)."`
 	SyncMode *string `json:"syncMode,omitempty" enum:"sync,ignore" doc:"ignore removes the folder from the mirror."`
 }
 
@@ -87,7 +87,7 @@ type foldersOutput struct {
 	}
 }
 
-func folderList(in []silosync.FolderInfo) []Folder {
+func folderList(in []marshmailsync.FolderInfo) []Folder {
 	out := make([]Folder, 0, len(in))
 	for _, f := range in {
 		v := Folder{ID: formatID("f_", f.ID), Name: f.Name, Role: f.Role, Messages: f.Messages, Unread: f.Unread,
@@ -105,12 +105,12 @@ func syncError(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, silosync.ErrNotFound):
+	case errors.Is(err, marshmailsync.ErrNotFound):
 		return errNotFound()
-	case errors.Is(err, silosync.ErrRebuildBlocked):
+	case errors.Is(err, marshmailsync.ErrRebuildBlocked):
 		return problem(http.StatusConflict, CodeRebuildBlocked, "The cache cannot be rebuilt while a send is in flight or due or operations wait for the server ("+
-			strings.TrimPrefix(err.Error(), silosync.ErrRebuildBlocked.Error()+": ")+"); try again when they are done.")
-	case errors.Is(err, silosync.ErrInvalid):
+			strings.TrimPrefix(err.Error(), marshmailsync.ErrRebuildBlocked.Error()+": ")+"); try again when they are done.")
+	case errors.Is(err, marshmailsync.ErrInvalid):
 		return problem(http.StatusUnprocessableEntity, CodeValidation, strings.TrimPrefix(err.Error(), "sync: invalid request: "))
 	}
 	return errInternal(err)
@@ -157,7 +157,7 @@ func (d *deps) registerSync(a huma.API) {
 		}
 		mode := in.Body.Mode
 		if mode == "" {
-			mode = silosync.ResyncIncremental
+			mode = marshmailsync.ResyncIncremental
 		}
 		return nil, syncError(d.sync.RequestResync(ctx, sessionFrom(ctx).UserID, id, mode))
 	})
@@ -191,13 +191,13 @@ func (d *deps) registerSync(a huma.API) {
 		if !ok {
 			return nil, errNotFound()
 		}
-		ups := make([]silosync.FolderUpdate, 0, len(in.Body.Folders))
+		ups := make([]marshmailsync.FolderUpdate, 0, len(in.Body.Folders))
 		for _, f := range in.Body.Folders {
 			fid, ok := parseID("f_", f.ID)
 			if !ok {
 				return nil, problem(http.StatusUnprocessableEntity, CodeValidation, "unknown folder "+f.ID)
 			}
-			ups = append(ups, silosync.FolderUpdate{ID: fid, Role: f.Role, SyncMode: f.SyncMode})
+			ups = append(ups, marshmailsync.FolderUpdate{ID: fid, Role: f.Role, SyncMode: f.SyncMode})
 		}
 		fs, err := d.sync.UpdateFolders(ctx, sessionFrom(ctx).UserID, id, ups)
 		if err != nil {

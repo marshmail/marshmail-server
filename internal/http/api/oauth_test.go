@@ -16,29 +16,29 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/silopost/silo-server/internal/accounts"
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/blob"
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/events"
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/imapx"
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/oauth"
-	"github.com/silopost/silo-server/internal/ops"
-	"github.com/silopost/silo-server/internal/secrets"
-	"github.com/silopost/silo-server/internal/store"
-	silosync "github.com/silopost/silo-server/internal/sync"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/testutil/oauthtest"
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
-	"github.com/silopost/silo-server/internal/testutil/smtptest"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/accounts"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/events"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/imapx"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/oauth"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/store"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/testutil/oauthtest"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
+	"github.com/marshmail/marshmail-server/internal/testutil/smtptest"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // oauthEmail is the mailbox the fake provider signs in.
-const oauthEmail = "oauth@silo.test"
+const oauthEmail = "oauth@marshmail.test"
 
 // oauthStack is the whole server with Google sign-in against the fake
 // provider of oauthtest: Dovecot (profile oauth2) checks XOAUTH2 tokens by
@@ -83,7 +83,7 @@ func newOAuthStack(t *testing.T) *oauthStack {
 	e := &env{t: t, pool: pool, ring: ring, cfg: config.Config{
 		DefaultIMAPHost: host, DefaultIMAPPort: port, DefaultIMAPTLS: "none",
 		DefaultSMTPHost: smtp.Host, DefaultSMTPPort: smtp.Port, DefaultSMTPTLS: "none",
-		DefaultLoginFormat: config.LoginFormatLocalpart, DefaultDomain: "silo.test",
+		DefaultLoginFormat: config.LoginFormatLocalpart, DefaultDomain: "marshmail.test",
 		AllowInsecureTransport: true, MaxAccountsPerUser: 5,
 	}}
 	providers := oauth.NewProviders(config.OAuthConfig{
@@ -101,9 +101,9 @@ func newOAuthStack(t *testing.T) *oauthStack {
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	jobs := worker.New(worker.Options{Pool: pool, Logger: logger, Concurrency: 4, PollInterval: 100 * time.Millisecond})
-	mgr := silosync.NewManager(silosync.Deps{
+	mgr := marshmailsync.NewManager(marshmailsync.Deps{
 		Pool: pool, Keys: ring, Blobs: blobs, Logger: logger, OAuth: osvc,
-		Settings: silosync.Settings{MaxConnections: 3, InitialConcurrency: 2, PollInterval: time.Minute, BackfillRate: 50 << 20,
+		Settings: marshmailsync.Settings{MaxConnections: 3, InitialConcurrency: 2, PollInterval: time.Minute, BackfillRate: 50 << 20,
 			MaxMessageBytes: 50 << 20, InsecureTLS: true},
 		Backoff: []time.Duration{100 * time.Millisecond, 200 * time.Millisecond},
 	})
@@ -129,7 +129,7 @@ func newOAuthStack(t *testing.T) *oauthStack {
 		Auth: auth.New(auth.Options{Pool: pool, Keys: ring, Config: e.cfg, MinLoginDuration: 20 * time.Millisecond,
 			LoginLimit: auth.Limit{Burst: 1000, Every: time.Second}}),
 		Accounts: accounts.New(accounts.Options{Pool: pool, Keys: ring, Config: e.cfg}),
-		Sync:     silosync.NewService(pool), Ops: ops.NewService(pool, 30*time.Second),
+		Sync:     marshmailsync.NewService(pool), Ops: ops.NewService(pool, 30*time.Second),
 		View: view, Drafts: dr, Events: hub, OAuth: osvc, PublicURL: publicURL,
 	})
 	return &oauthStack{env: e, h: r, fake: fake, smtp: smtp, imap: addr, proxy: px}
@@ -147,7 +147,7 @@ func (s *oauthStack) signIn(l login, body map[string]any) *url.URL {
 	r.json(&st)
 	var bound *http.Cookie
 	for _, c := range r.Result().Cookies() {
-		if c.Name == "silo_oauth_state" {
+		if c.Name == "marshmail_oauth_state" {
 			bound = c
 		}
 	}
@@ -309,7 +309,7 @@ func TestOAuthAccount(t *testing.T) {
 		if loc := s.callback(cb, nil); loc.Query().Get("code") != "oauth_state_invalid" || loc.Path != "/" {
 			t.Errorf("no state cookie: %s", loc)
 		}
-		bound := &http.Cookie{Name: "silo_oauth_state", Value: st.State}
+		bound := &http.Cookie{Name: "marshmail_oauth_state", Value: st.State}
 		if loc := s.callback(cb, bound); loc.Query().Get("oauth") != "ok" || loc.Path != "/x" {
 			t.Errorf("same mailbox again: %s", loc) // the existing account is updated
 		}
@@ -324,7 +324,7 @@ func TestOAuthAccount(t *testing.T) {
 		if loc := s.signIn(l, map[string]any{"returnTo": "/y"}); loc.Query().Get("oauth") != "error" || loc.Query().Get("code") != "oauth_denied" || loc.Path != "/y" {
 			t.Errorf("denied: %s", loc)
 		}
-		s.fake.Set(func(f *oauthtest.Server) { f.Deny = false; f.Email = "someone-else@silo.test" })
+		s.fake.Set(func(f *oauthtest.Server) { f.Deny = false; f.Email = "someone-else@marshmail.test" })
 		if loc := s.signIn(l, map[string]any{"accountId": accID}); loc.Query().Get("code") != "oauth_account_mismatch" {
 			t.Errorf("other address on re-authorization: %s", loc)
 		}
@@ -332,7 +332,7 @@ func TestOAuthAccount(t *testing.T) {
 		if loc := s.signIn(l, map[string]any{}); loc.Query().Get("code") != "account_test_failed" {
 			t.Errorf("mailbox the servers refuse: %s", loc)
 		}
-		if n := s.count(`SELECT count(*) FROM accounts WHERE username = 'someone-else@silo.test'`); n != 0 {
+		if n := s.count(`SELECT count(*) FROM accounts WHERE username = 'someone-else@marshmail.test'`); n != 0 {
 			t.Errorf("account created despite the failed test")
 		}
 		s.fake.Set(func(f *oauthtest.Server) { f.Email = oauthEmail })

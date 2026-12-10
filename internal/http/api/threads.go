@@ -9,7 +9,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/ops"
 )
 
 // Participant of a thread.
@@ -85,12 +85,12 @@ type OperationResult struct {
 }
 
 type modifyInput struct {
-	Client string `header:"X-Silo-Client" doc:"Client id, echoed as origin in the events it causes."`
+	Client string `header:"X-Marshmail-Client" doc:"Client id, echoed as origin in the events it causes."`
 	Body   ModifyBody
 }
 
 type idsInput struct {
-	Client string `header:"X-Silo-Client"`
+	Client string `header:"X-Marshmail-Client"`
 	Body   IDsBody
 }
 

@@ -12,7 +12,7 @@ import (
 // ErrNotFound is returned by Open when no blob has the given hash.
 var ErrNotFound = errors.New("blob: not found")
 
-// BlobStore is the storage backend selected by SILO_BLOB_BACKEND.
+// BlobStore is the storage backend selected by MARSHMAIL_BLOB_BACKEND.
 //
 //nolint:revive // exported: blob.BlobStore is the established name across the code base.
 type BlobStore interface {

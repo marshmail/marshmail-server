@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	silomail "github.com/silopost/silo-server/internal/mail"
+	marshmail "github.com/marshmail/marshmail-server/internal/mail"
 )
 
 func (e *env) one(from, to, subject, id string, offset time.Duration) []byte {
@@ -43,7 +43,7 @@ func TestDeriveSystemLabelsRolesAndFlags(t *testing.T) {
 	e := newEnv(t)
 	for i, c := range cases {
 		id := "derive" + string(rune('a'+i)) + "@example.com"
-		e.ingest(c.folder, e.fetched(c.folder, e.one("a@example.com", "dev@silo.test", "Derive "+id, id, time.Duration(i)*time.Hour), c.flags...))
+		e.ingest(c.folder, e.fetched(c.folder, e.one("a@example.com", "dev@marshmail.test", "Derive "+id, id, time.Duration(i)*time.Hour), c.flags...))
 		mid := e.messageIDByHdr(id)
 		got := e.messageLabels(mid)
 		if !slices.Equal(got, c.want) {
@@ -64,7 +64,7 @@ func TestDeriveSystemLabelsRolesAndFlags(t *testing.T) {
 
 func TestSeenFlagChangeUpdatesUnread(t *testing.T) {
 	e := newEnv(t)
-	m := e.fetched("INBOX", e.one("a@example.com", "dev@silo.test", "Flags", "flags1@example.com", 0))
+	m := e.fetched("INBOX", e.one("a@example.com", "dev@marshmail.test", "Flags", "flags1@example.com", 0))
 	e.ingest("INBOX", m)
 	mid := e.messageIDByHdr("flags1@example.com")
 	unread := func() bool {
@@ -76,7 +76,7 @@ func TestSeenFlagChangeUpdatesUnread(t *testing.T) {
 		t.Fatal("new message should be unread in INBOX")
 	}
 	must(t, e.tx(func(tx pgx.Tx) error {
-		return silomail.ApplyFlags(e.ctx, tx, e.folders["INBOX"], m.UID, []string{`\Seen`, `\Flagged`}, 7)
+		return marshmail.ApplyFlags(e.ctx, tx, e.folders["INBOX"], m.UID, []string{`\Seen`, `\Flagged`}, 7)
 	}))
 	if unread() {
 		t.Fatal("thread still unread after \\Seen")
@@ -90,16 +90,16 @@ func TestSeenFlagChangeUpdatesUnread(t *testing.T) {
 		t.Fatalf("modseq = %d", modseq)
 	}
 	// Unknown UIDs are reported back to the caller.
-	var res *silomail.FlagsResult
+	var res *marshmail.FlagsResult
 	must(t, e.tx(func(tx pgx.Tx) (err error) {
-		res, err = silomail.ApplyFlagsBatch(e.ctx, tx, e.folders["INBOX"], []silomail.FlagUpdate{{UID: 999, Flags: []string{`\Seen`}}, {UID: m.UID, Flags: []string{`\Flagged`, `\Seen`}, ModSeq: 7}})
+		res, err = marshmail.ApplyFlagsBatch(e.ctx, tx, e.folders["INBOX"], []marshmail.FlagUpdate{{UID: 999, Flags: []string{`\Seen`}}, {UID: m.UID, Flags: []string{`\Flagged`, `\Seen`}, ModSeq: 7}})
 		return err
 	}))
 	if !slices.Equal(res.Unknown, []uint32{999}) || res.Changed != 0 {
 		t.Fatalf("result = %+v", res)
 	}
 	// Unseen again.
-	must(t, e.tx(func(tx pgx.Tx) error { return silomail.ApplyFlags(e.ctx, tx, e.folders["INBOX"], m.UID, nil, 8) }))
+	must(t, e.tx(func(tx pgx.Tx) error { return marshmail.ApplyFlags(e.ctx, tx, e.folders["INBOX"], m.UID, nil, 8) }))
 	if !unread() {
 		t.Fatal("thread should be unread again")
 	}
@@ -113,7 +113,7 @@ func TestSeenFlagChangeUpdatesUnread(t *testing.T) {
 // keeps its id, thread and user labels.
 func TestMoveKeepsIdentityAndUserLabels(t *testing.T) {
 	e := newEnv(t)
-	raw := e.one("a@example.com", "dev@silo.test", "Przeniesienie", "move1@example.com", 0)
+	raw := e.one("a@example.com", "dev@marshmail.test", "Przeniesienie", "move1@example.com", 0)
 	in := e.fetched("INBOX", raw, `\Seen`, "Praca")
 	e.ingest("INBOX", in)
 	mid := e.messageIDByHdr("move1@example.com")
@@ -129,9 +129,9 @@ func TestMoveKeepsIdentityAndUserLabels(t *testing.T) {
 	must(t, err)
 
 	// 1. the location vanishes
-	var vr *silomail.VanishedResult
+	var vr *marshmail.VanishedResult
 	must(t, e.tx(func(tx pgx.Tx) (err error) {
-		vr, err = silomail.LocationVanished(e.ctx, tx, e.folders["INBOX"], []uint32{in.UID})
+		vr, err = marshmail.LocationVanished(e.ctx, tx, e.folders["INBOX"], []uint32{in.UID})
 		return err
 	}))
 	if vr.Removed != 1 || vr.Orphaned != 1 {
@@ -151,7 +151,7 @@ func TestMoveKeepsIdentityAndUserLabels(t *testing.T) {
 	// 2. it shows up in Faktury under a new UID (matched by dedupe_key)
 	moved := e.fetched("Faktury", raw, `\Seen`, "Praca")
 	res := e.ingest("Faktury", moved)
-	if got := res.Messages[0]; got.MessageID != mid || got.ThreadID != threadID || got.Outcome != silomail.OutcomeMoved {
+	if got := res.Messages[0]; got.MessageID != mid || got.ThreadID != threadID || got.Outcome != marshmail.OutcomeMoved {
 		t.Fatalf("result = %+v, want message %d thread %d moved", got, mid, threadID)
 	}
 	if n := e.count(`SELECT count(*) FROM messages WHERE account_id = $1`, e.accountID); n != 1 {
@@ -168,10 +168,10 @@ func TestMoveKeepsIdentityAndUserLabels(t *testing.T) {
 
 func TestDuplicateLocationUnionOfLabels(t *testing.T) {
 	e := newEnv(t)
-	raw := e.one("a@example.com", "dev@silo.test", "Dwa foldery", "dup1@example.com", 0)
+	raw := e.one("a@example.com", "dev@marshmail.test", "Dwa foldery", "dup1@example.com", 0)
 	e.ingest("INBOX", e.fetched("INBOX", raw))
 	res := e.ingest("Archive", e.fetched("Archive", raw, `\Seen`))
-	if res.Messages[0].Outcome != silomail.OutcomeDuplicate {
+	if res.Messages[0].Outcome != marshmail.OutcomeDuplicate {
 		t.Fatalf("outcome = %v", res.Messages[0].Outcome)
 	}
 	mid := e.messageIDByHdr("dup1@example.com")
@@ -185,7 +185,7 @@ func TestDuplicateLocationUnionOfLabels(t *testing.T) {
 		t.Fatal("unseen copy should make the message unread")
 	}
 	must(t, e.tx(func(tx pgx.Tx) error {
-		_, err := silomail.LocationVanished(e.ctx, tx, e.folders["INBOX"], []uint32{1})
+		_, err := marshmail.LocationVanished(e.ctx, tx, e.folders["INBOX"], []uint32{1})
 		return err
 	}))
 	if got := e.messageLabels(mid); !slices.Equal(got, []string{"ARCHIVE"}) {
@@ -199,22 +199,22 @@ func TestDuplicateLocationUnionOfLabels(t *testing.T) {
 
 func TestKnownMessageIDAndEmailID(t *testing.T) {
 	e := newEnv(t)
-	raw := e.one("a@example.com", "dev@silo.test", "Matcher", "match1@example.com", 0)
+	raw := e.one("a@example.com", "dev@marshmail.test", "Matcher", "match1@example.com", 0)
 	first := e.fetched("INBOX", raw)
 	first.EmailID = "email-1"
 	e.ingest("INBOX", first)
 	mid := e.messageIDByHdr("match1@example.com")
 	// Different bytes (hence size and dedupe_key) but the same EMAILID: same message.
-	other := e.one("a@example.com", "dev@silo.test", "Matcher", "match1@example.com", 0)
+	other := e.one("a@example.com", "dev@marshmail.test", "Matcher", "match1@example.com", 0)
 	other = append(other, "extra line\r\n"...)
 	f := e.fetched("Archive", other)
 	f.EmailID = "email-1"
 	res := e.ingest("Archive", f)
-	if res.Messages[0].MessageID != mid || res.Messages[0].Outcome != silomail.OutcomeDuplicate {
+	if res.Messages[0].MessageID != mid || res.Messages[0].Outcome != marshmail.OutcomeDuplicate {
 		t.Fatalf("emailid match = %+v", res.Messages[0])
 	}
 	// Our own COPYUID-style operation: known message id for an unrelated blob.
-	g := e.fetched("Faktury", e.one("x@example.com", "dev@silo.test", "Whatever", "other@example.com", 0))
+	g := e.fetched("Faktury", e.one("x@example.com", "dev@marshmail.test", "Whatever", "other@example.com", 0))
 	g.KnownMessageID = mid
 	res = e.ingest("Faktury", g)
 	if res.Messages[0].MessageID != mid {
@@ -228,9 +228,9 @@ func TestKnownMessageIDAndEmailID(t *testing.T) {
 
 func TestUIDReuseReplacesLocation(t *testing.T) {
 	e := newEnv(t)
-	a := e.fetched("INBOX", e.one("a@example.com", "dev@silo.test", "Pierwsza", "reuse1@example.com", 0))
+	a := e.fetched("INBOX", e.one("a@example.com", "dev@marshmail.test", "Pierwsza", "reuse1@example.com", 0))
 	e.ingest("INBOX", a)
-	b := e.fetched("INBOX", e.one("b@example.com", "dev@silo.test", "Druga", "reuse2@example.com", time.Hour))
+	b := e.fetched("INBOX", e.one("b@example.com", "dev@marshmail.test", "Druga", "reuse2@example.com", time.Hour))
 	b.UID = a.UID // the server reused the UID for another message
 	e.ingest("INBOX", b)
 	if n := e.count(`SELECT count(*) FROM message_locations WHERE folder_id = $1`, e.folders["INBOX"]); n != 1 {
@@ -244,8 +244,8 @@ func TestUIDReuseReplacesLocation(t *testing.T) {
 
 func TestKeywordsImportAndRemoval(t *testing.T) {
 	e := newEnv(t)
-	m := e.fetched("INBOX", e.one("a@example.com", "dev@silo.test", "Tagi", "kw1@example.com", 0),
-		`\Seen`, "$label1", "$label3", "Klient_ACME", "$Junk", "$Forwarded", "$SiloSnoozed", "NonJunk", `\Answered`)
+	m := e.fetched("INBOX", e.one("a@example.com", "dev@marshmail.test", "Tagi", "kw1@example.com", 0),
+		`\Seen`, "$label1", "$label3", "Klient_ACME", "$Junk", "$Forwarded", "$MarshmailSnoozed", "NonJunk", `\Answered`)
 	e.ingest("INBOX", m)
 	mid := e.messageIDByHdr("kw1@example.com")
 	want := []string{"INBOX", "Klient_ACME", "Osobiste", "Ważne"}
@@ -266,13 +266,13 @@ func TestKeywordsImportAndRemoval(t *testing.T) {
 	}
 	// Another client removes the keyword: the label goes away on this message.
 	must(t, e.tx(func(tx pgx.Tx) error {
-		return silomail.ApplyFlags(e.ctx, tx, e.folders["INBOX"], m.UID, []string{`\Seen`, "$label1"}, 3)
+		return marshmail.ApplyFlags(e.ctx, tx, e.folders["INBOX"], m.UID, []string{`\Seen`, "$label1"}, 3)
 	}))
 	if got := e.messageLabels(mid); !slices.Equal(got, []string{"INBOX", "Ważne"}) {
 		t.Fatalf("labels after keyword removal = %v", got)
 	}
 	// A label is created only once per account.
-	e.ingest("INBOX", e.fetched("INBOX", e.one("a@example.com", "dev@silo.test", "Tagi 2", "kw2@example.com", time.Hour), "$LABEL1"))
+	e.ingest("INBOX", e.fetched("INBOX", e.one("a@example.com", "dev@marshmail.test", "Tagi 2", "kw2@example.com", time.Hour), "$LABEL1"))
 	if n := e.count(`SELECT count(*) FROM labels WHERE account_id = $1 AND type = 'user'`, e.accountID); n != 3 {
 		t.Fatalf("user labels = %d, keyword matching must be case-insensitive", n)
 	}
@@ -284,13 +284,13 @@ func TestKeywordsImportAndRemoval(t *testing.T) {
 
 func TestKeywordAdoptsLocalLabelAndPrefix(t *testing.T) {
 	e := newEnv(t)
-	_, err := e.pool.Exec(e.ctx, `UPDATE accounts SET keyword_prefix = '$Silo.' WHERE id = $1`, e.accountID)
+	_, err := e.pool.Exec(e.ctx, `UPDATE accounts SET keyword_prefix = '$Marshmail.' WHERE id = $1`, e.accountID)
 	must(t, err)
 	_, err = e.pool.Exec(e.ctx, `INSERT INTO labels (user_id, account_id, name, type) VALUES ($1, $2, 'Faktury 2026', 'user')`, e.userID, e.accountID)
 	must(t, err)
 	e.ingest("INBOX",
-		e.fetched("INBOX", e.one("a@example.com", "dev@silo.test", "A", "pre1@example.com", 0), `$Silo.Faktury 2026`),
-		e.fetched("INBOX", e.one("a@example.com", "dev@silo.test", "B", "pre2@example.com", time.Hour), `$Silo.Nowa`))
+		e.fetched("INBOX", e.one("a@example.com", "dev@marshmail.test", "A", "pre1@example.com", 0), `$Marshmail.Faktury 2026`),
+		e.fetched("INBOX", e.one("a@example.com", "dev@marshmail.test", "B", "pre2@example.com", time.Hour), `$Marshmail.Nowa`))
 	if n := e.count(`SELECT count(*) FROM labels WHERE account_id = $1 AND type = 'user'`, e.accountID); n != 2 {
 		t.Fatalf("user labels = %d, want the local one adopted plus Nowa", n)
 	}
@@ -299,7 +299,7 @@ func TestKeywordAdoptsLocalLabelAndPrefix(t *testing.T) {
 	}
 	var kw string
 	must(t, e.pool.QueryRow(e.ctx, `SELECT imap_keyword FROM labels WHERE account_id = $1 AND name = 'Nowa'`, e.accountID).Scan(&kw))
-	if kw != "$Silo.Nowa" {
+	if kw != "$Marshmail.Nowa" {
 		t.Fatalf("keyword = %q", kw)
 	}
 	e.reconcileClean()
@@ -309,27 +309,27 @@ func TestAssignKeyword(t *testing.T) {
 	e := newEnv(t)
 	_, err := e.pool.Exec(e.ctx, `UPDATE accounts SET keyword_prefix = 'X-' WHERE id = $1`, e.accountID)
 	must(t, err)
-	kw, err := silomail.AssignKeyword(e.ctx, e.pool, e.accountID, "Praca/Projekty")
+	kw, err := marshmail.AssignKeyword(e.ctx, e.pool, e.accountID, "Praca/Projekty")
 	must(t, err)
 	if kw != "X-Praca_Projekty" {
 		t.Fatalf("keyword = %q", kw)
 	}
 	_, err = e.pool.Exec(e.ctx, `INSERT INTO labels (user_id, account_id, name, type, imap_keyword) VALUES ($1, $2, 'Praca Projekty', 'user', $3)`, e.userID, e.accountID, kw)
 	must(t, err)
-	kw2, err := silomail.AssignKeyword(e.ctx, e.pool, e.accountID, "Praca_Projekty")
+	kw2, err := marshmail.AssignKeyword(e.ctx, e.pool, e.accountID, "Praca_Projekty")
 	must(t, err)
 	if kw2 != "X-Praca_Projekty_2" {
 		t.Fatalf("collision keyword = %q", kw2)
 	}
-	// A keyword the server lists for a folder (another client's tag that Silo
+	// A keyword the server lists for a folder (another client's tag that Marshmail
 	// has not imported) is taken too: explicit mapping, no guessing (plan 3.7).
 	_, err = e.pool.Exec(e.ctx, `UPDATE mailbox_folders SET permanent_flags = ARRAY[chr(92) || 'Seen', 'x-zazolc', chr(92) || '*'] WHERE id = $1`, e.folders["INBOX"])
 	must(t, err)
-	if kw3, err := silomail.AssignKeyword(e.ctx, e.pool, e.accountID, "Zażółć"); err != nil || kw3 != "X-Zazolc_2" {
+	if kw3, err := marshmail.AssignKeyword(e.ctx, e.pool, e.accountID, "Zażółć"); err != nil || kw3 != "X-Zazolc_2" {
 		t.Fatalf("keyword next to a server keyword = %q, %v", kw3, err)
 	}
 	// A renamed label may keep its own keyword.
-	if kw4, err := silomail.AssignKeyword(e.ctx, e.pool, e.accountID, "Zażółć", "X-Zazolc"); err != nil || kw4 != "X-Zazolc" {
+	if kw4, err := marshmail.AssignKeyword(e.ctx, e.pool, e.accountID, "Zażółć", "X-Zazolc"); err != nil || kw4 != "X-Zazolc" {
 		t.Fatalf("keyword reusing its own = %q, %v", kw4, err)
 	}
 }
@@ -337,9 +337,9 @@ func TestAssignKeyword(t *testing.T) {
 func TestEnsureSystemLabelsIdempotent(t *testing.T) {
 	e := newEnv(t)
 	for range 2 {
-		must(t, e.tx(func(tx pgx.Tx) error { return silomail.EnsureSystemLabels(e.ctx, tx, e.accountID) }))
+		must(t, e.tx(func(tx pgx.Tx) error { return marshmail.EnsureSystemLabels(e.ctx, tx, e.accountID) }))
 	}
-	if n := e.count(`SELECT count(*) FROM labels WHERE account_id = $1 AND type = 'system'`, e.accountID); n != len(silomail.SystemLabelKeys) {
-		t.Fatalf("system labels = %d, want %d", n, len(silomail.SystemLabelKeys))
+	if n := e.count(`SELECT count(*) FROM labels WHERE account_id = $1 AND type = 'system'`, e.accountID); n != len(marshmail.SystemLabelKeys) {
+		t.Fatalf("system labels = %d, want %d", n, len(marshmail.SystemLabelKeys))
 	}
 }

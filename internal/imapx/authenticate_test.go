@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/imapx"
-	"github.com/silopost/silo-server/internal/oauth"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/testutil/oauthtest"
+	"github.com/marshmail/marshmail-server/internal/imapx"
+	"github.com/marshmail/marshmail-server/internal/oauth"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/testutil/oauthtest"
 )
 
 // fakeXOAuth2 is a minimal IMAP server that only knows AUTHENTICATE XOAUTH2
@@ -108,12 +108,12 @@ func TestAuthenticateXOAuth2Dovecot(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	tok := fake.IssueAccessToken("oauth@silo.test")
+	tok := fake.IssueAccessToken("oauth@marshmail.test")
 	c, err := imapx.Dial(ctx, host, port, imapx.TLSNone, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Authenticate(ctx, oauth.NewXOAuth2Client("oauth@silo.test", tok)); err != nil {
+	if err := c.Authenticate(ctx, oauth.NewXOAuth2Client("oauth@marshmail.test", tok)); err != nil {
 		t.Fatalf("XOAUTH2: %v", err)
 	}
 	if err := c.Await(ctx, func() error { _, err := c.IMAP().Select("INBOX", nil).Wait(); return err }); err != nil {
@@ -126,7 +126,7 @@ func TestAuthenticateXOAuth2Dovecot(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	if err := c.Authenticate(ctx, oauth.NewXOAuth2Client("oauth@silo.test", "ya29.unknown")); !errors.Is(err, imapx.ErrAuthFailed) {
+	if err := c.Authenticate(ctx, oauth.NewXOAuth2Client("oauth@marshmail.test", "ya29.unknown")); !errors.Is(err, imapx.ErrAuthFailed) {
 		t.Fatalf("unknown token: %v", err)
 	}
 }

@@ -2,8 +2,8 @@ root = "."
 tmp_dir = "tmp"
 
 [build]
-  cmd = "go build -o ./tmp/silo-server ./cmd/silo-server"
-  entrypoint = ["./tmp/silo-server", "serve"]
+  cmd = "go build -o ./tmp/marshmail-server ./cmd/marshmail-server"
+  entrypoint = ["./tmp/marshmail-server", "serve"]
   include_ext = ["go"]
   exclude_dir = ["tmp", "bin", ".git"]
   delay = 500

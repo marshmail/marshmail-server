@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/mail"
-	silosync "github.com/silopost/silo-server/internal/sync"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 // TestRebuildCache is the "rebuild the cache from scratch" DoD (phase 4/5)
@@ -31,7 +31,7 @@ func TestRebuildCache(t *testing.T) {
 	appendMsg(t, c, "Sent", "r5@test", "Re: Faktura", "r3@test", 2*time.Hour)
 
 	s := startStack(t, newDB(t), newBlobs(t))
-	userID, accID := s.addAccount("anna@silo.test", addr, imaptest.User, imaptest.Pass)
+	userID, accID := s.addAccount("anna@marshmail.test", addr, imaptest.User, imaptest.Pass)
 	s.waitSettled("initial sync")
 	s.labelMirrored(userID, accID, "Projekt", s.msgID(accID, "r1@test"), s.msgID(accID, "r2@test"))
 	s.labelLocal(userID, accID, "Prywatne", s.msgID(accID, "r3@test"), s.msgID(accID, "r5@test"))
@@ -68,23 +68,23 @@ func TestRebuildCache(t *testing.T) {
 
 	// Pending write-back blocks the rebuild; so does a send that is due.
 	s.exec(`INSERT INTO jobs (kind, account_id, run_at) VALUES ('imap_op', $1, now() + interval '1 hour')`, accID)
-	if err := s.sync.RequestResync(ctx, userID, accID, silosync.ResyncRebuild); !errors.Is(err, silosync.ErrRebuildBlocked) {
+	if err := s.sync.RequestResync(ctx, userID, accID, marshmailsync.ResyncRebuild); !errors.Is(err, marshmailsync.ErrRebuildBlocked) {
 		t.Fatalf("rebuild with pending ops: %v", err)
 	}
 	s.exec(`DELETE FROM jobs WHERE kind = 'imap_op' AND account_id = $1`, accID)
 	s.exec(`UPDATE outbound SET send_at = now() + interval '20 seconds' WHERE account_id = $1`, accID)
-	if err := s.sync.RequestResync(ctx, userID, accID, silosync.ResyncRebuild); !errors.Is(err, silosync.ErrRebuildBlocked) {
+	if err := s.sync.RequestResync(ctx, userID, accID, marshmailsync.ResyncRebuild); !errors.Is(err, marshmailsync.ErrRebuildBlocked) {
 		t.Fatalf("rebuild with a send due: %v", err)
 	}
 	s.exec(`UPDATE outbound SET send_at = $2 WHERE account_id = $1`, accID, sendAt)
-	if err := s.sync.RequestResync(ctx, userID+1000, accID, silosync.ResyncRebuild); !errors.Is(err, silosync.ErrNotFound) {
+	if err := s.sync.RequestResync(ctx, userID+1000, accID, marshmailsync.ResyncRebuild); !errors.Is(err, marshmailsync.ErrNotFound) {
 		t.Fatalf("rebuild of another user's account: %v", err)
 	}
 
 	maxBefore := s.id(`SELECT max(id) FROM messages WHERE account_id = $1`, accID)
 	draftMsg := s.id(`SELECT message_id FROM drafts WHERE account_id = $1 AND in_reply_to_message_id IS NOT NULL`, accID)
 	scheduledMsg := s.id(`SELECT message_id FROM outbound WHERE account_id = $1`, accID)
-	if err := s.sync.RequestResync(ctx, userID, accID, silosync.ResyncRebuild); err != nil {
+	if err := s.sync.RequestResync(ctx, userID, accID, marshmailsync.ResyncRebuild); err != nil {
 		t.Fatal(err)
 	}
 	// The worker wipes the cache; the draft and the scheduled message stay.
@@ -100,7 +100,7 @@ func TestRebuildCache(t *testing.T) {
 		return s.count(`SELECT count(*) FROM account_rebuilds WHERE account_id = $1`, accID) == 0
 	})
 	st, err := s.sync.Status(ctx, userID, accID)
-	if err != nil || st.State != silosync.StateLive || st.InitialSyncDoneAt == nil {
+	if err != nil || st.State != marshmailsync.StateLive || st.InitialSyncDoneAt == nil {
 		t.Fatalf("status after rebuild: %+v %v", st, err)
 	}
 	if n := s.count(`SELECT count(*) FROM messages WHERE account_id = $1 AND id > $2`, accID, maxBefore); n != messages-2 {

@@ -9,7 +9,7 @@ import (
 
 // RealIP replaces chi's middleware.RealIP, which trusts X-Forwarded-For from
 // anyone. The headers are honoured only when the direct peer (RemoteAddr) is
-// one of the trusted proxies (SILO_TRUSTED_PROXIES); with none configured they
+// one of the trusted proxies (MARSHMAIL_TRUSTED_PROXIES); with none configured they
 // are ignored. From X-Forwarded-For the right-most address that is not a
 // trusted proxy is the client (every proxy appends the address it saw, so
 // entries left of it may be forged); when all entries are trusted proxies,

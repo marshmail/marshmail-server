@@ -8,7 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/ops"
 )
 
 // SnoozeBody is the body of POST /threads/{id}/snooze.
@@ -25,13 +25,13 @@ type SnoozeResult struct {
 
 type snoozeInput struct {
 	ID     string `path:"id" doc:"t_ id of the thread."`
-	Client string `header:"X-Silo-Client" doc:"Client id, echoed as origin in the events it causes."`
+	Client string `header:"X-Marshmail-Client" doc:"Client id, echoed as origin in the events it causes."`
 	Body   SnoozeBody
 }
 
 type unsnoozeInput struct {
 	ID     string `path:"id" doc:"t_ id of the thread."`
-	Client string `header:"X-Silo-Client" doc:"Client id, echoed as origin in the events it causes."`
+	Client string `header:"X-Marshmail-Client" doc:"Client id, echoed as origin in the events it causes."`
 }
 
 type snoozeOutput struct{ Body SnoozeResult }
@@ -91,10 +91,10 @@ func (d *deps) registerSnooze(a huma.API) {
 		OperationID: "snoozeThread", Method: http.MethodPost, Path: "/threads/{id}/snooze", Tags: []string{"threads"},
 		Summary: "Snooze a thread until a time",
 		Description: "The messages of the thread that are in INBOX turn SNOOZED at once (pendingSync) and move to the " +
-			"Snoozed folder of the mail server after the undo window (folder role snoozed; Silo creates the folder, named " +
-			"by the snoozed folder mapping or Snoozed, on the first snooze), with the keyword $SiloSnoozed when the " +
+			"Snoozed folder of the mail server after the undo window (folder role snoozed; Marshmail creates the folder, named " +
+			"by the snoozed folder mapping or Snoozed, on the first snooze), with the keyword $MarshmailSnoozed when the " +
 			"server keeps keywords, so other clients do not show them in their inbox either. At until (precision 30 s, " +
-			"Silo must be running) they go back to INBOX, the newest unread, and the thread moves to the top of the " +
+			"Marshmail must be running) they go back to INBOX, the newest unread, and the thread moves to the top of the " +
 			"list; a new message in the thread wakes it at once. Snoozing a snoozed thread again only changes its time. " +
 			"The answer can be undone with POST /operations/{id}/undo. A thread without mail in INBOX is 409 " +
 			"not_in_inbox (snooze is an inbox action, as in Gmail); until less than 30 seconds or more than a year " +
@@ -116,7 +116,7 @@ func (d *deps) registerSnooze(a huma.API) {
 		OperationID: "unsnoozeThread", Method: http.MethodDelete, Path: "/threads/{id}/snooze", Tags: []string{"threads"},
 		Summary: "Wake a snoozed thread now",
 		Description: "The same as the wake-up at the snooze time: the messages go back to INBOX at once (no undo window), " +
-			"without $SiloSnoozed, the newest unread, and the thread moves to the top of the list. Not undoable " +
+			"without $MarshmailSnoozed, the newest unread, and the thread moves to the top of the list. Not undoable " +
 			"(operationId null). A thread that is not snoozed is 409 not_snoozed.",
 		Errors: []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict},
 	}), func(ctx context.Context, in *unsnoozeInput) (*snoozeOutput, error) {

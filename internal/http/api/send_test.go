@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/testutil/smtptest"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/testutil/smtptest"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // sendEnv is a mail environment whose account submits to an in-process SMTP
@@ -60,7 +60,7 @@ func (s *sendEnv) draft(replyTo int64, mode string, body map[string]any) api.Dra
 func (s *sendEnv) send(id string, body any) (resp, api.SendResult) {
 	s.t.Helper()
 	var out api.SendResult
-	r := serve(s.web, s.as(req{method: "POST", path: "/drafts/" + id + "/send", body: body, headers: map[string]string{"X-Silo-Client": "tab-s"}}))
+	r := serve(s.web, s.as(req{method: "POST", path: "/drafts/" + id + "/send", body: body, headers: map[string]string{"X-Marshmail-Client": "tab-s"}}))
 	r.json(&out)
 	return r, out
 }
@@ -68,7 +68,7 @@ func (s *sendEnv) send(id string, body any) (resp, api.SendResult) {
 func (s *sendEnv) cancel(id string) (resp, api.Draft) {
 	s.t.Helper()
 	var out api.Draft
-	r := serve(s.web, s.as(req{method: "POST", path: "/outbound/" + id + "/cancel", headers: map[string]string{"X-Silo-Client": "tab-s"}}))
+	r := serve(s.web, s.as(req{method: "POST", path: "/outbound/" + id + "/cancel", headers: map[string]string{"X-Marshmail-Client": "tab-s"}}))
 	r.json(&out)
 	return r, out
 }
@@ -111,9 +111,9 @@ func recipients(to, cc, bcc []string) map[string]any {
 func TestSendAndUndo(t *testing.T) {
 	s := newSendEnv(t)
 	ctx := context.Background()
-	origID, origThread := s.ingest(1, "From: Jan Kowalski <jan@firma.pl>\r\nTo: silo@silo.test\r\nSubject: Oferta\r\n"+
+	origID, origThread := s.ingest(1, "From: Jan Kowalski <jan@firma.pl>\r\nTo: marshmail@marshmail.test\r\nSubject: Oferta\r\n"+
 		"Message-ID: <orig@firma.pl>\r\nReferences: <older@firma.pl>\r\n\r\n")
-	other := newUserSession(t, s.env, "other-send@silo.test")
+	other := newUserSession(t, s.env, "other-send@marshmail.test")
 	asOther := func(c req) req { c.cookie, c.csrf = other.cookie, other.csrf; return c }
 
 	// ---- validation
@@ -250,7 +250,7 @@ func TestSendAndUndo(t *testing.T) {
 	}
 	got := msgs[0]
 	slices.Sort(got.To)
-	if got.From != "silo@silo.test" || !slices.Equal(got.To, []string{"anna@firma.pl", "jan@firma.pl", "tajny@firma.pl"}) {
+	if got.From != "marshmail@marshmail.test" || !slices.Equal(got.To, []string{"anna@firma.pl", "jan@firma.pl", "tajny@firma.pl"}) {
 		t.Errorf("envelope: %s -> %v", got.From, got.To)
 	}
 	var msgIDHdr string
@@ -263,7 +263,7 @@ func TestSendAndUndo(t *testing.T) {
 			t.Errorf("sent message lacks %q:\n%s", want, got.Data)
 		}
 	}
-	for _, not := range []string{"Bcc:", "tajny", "X-Silo-Draft-Id"} {
+	for _, not := range []string{"Bcc:", "tajny", "X-Marshmail-Draft-Id"} {
 		if bytes.Contains(got.Data, []byte(not)) {
 			t.Errorf("sent message contains %q", not)
 		}
@@ -415,8 +415,8 @@ FROM accounts a, (VALUES ('jan@firma.pl', 'Jan Kowalski', 1, 10), ('janina@firma
 WHERE a.id = $1`, m.accID); err != nil {
 		t.Fatal(err)
 	}
-	other := newUserSession(t, m.env, "other-contacts@silo.test")
-	if _, err := m.pool.Exec(ctx, `INSERT INTO contacts (user_id, email, sent_count) SELECT id, 'janusz@firma.pl', 99 FROM users WHERE email = 'other-contacts@silo.test'`); err != nil {
+	other := newUserSession(t, m.env, "other-contacts@marshmail.test")
+	if _, err := m.pool.Exec(ctx, `INSERT INTO contacts (user_id, email, sent_count) SELECT id, 'janusz@firma.pl', 99 FROM users WHERE email = 'other-contacts@marshmail.test'`); err != nil {
 		t.Fatal(err)
 	}
 	get := func(q string) []string {

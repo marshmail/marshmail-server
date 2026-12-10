@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/secrets"
-	"github.com/silopost/silo-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/store"
 )
 
-// rotateSecretsCmd implements `silo-server rotate-secrets`: it re-encrypts every
-// account secret sealed with SILO_SECRET_KEY_PREVIOUS using SILO_SECRET_KEY.
+// rotateSecretsCmd implements `marshmail-server rotate-secrets`: it re-encrypts every
+// account secret sealed with MARSHMAIL_SECRET_KEY_PREVIOUS using MARSHMAIL_SECRET_KEY.
 // Running it again is a no-op.
 func rotateSecretsCmd(ctx context.Context, _ []string) error {
 	cfg, err := config.Load()
@@ -19,10 +19,10 @@ func rotateSecretsCmd(ctx context.Context, _ []string) error {
 		return fmt.Errorf("config: %w", err)
 	}
 	if cfg.DatabaseURL == "" {
-		return errors.New("SILO_DATABASE_URL is required")
+		return errors.New("MARSHMAIL_DATABASE_URL is required")
 	}
 	if cfg.SecretKey == "" || cfg.SecretKeyPrevious == "" {
-		return errors.New("rotate-secrets needs SILO_SECRET_KEY (new) and SILO_SECRET_KEY_PREVIOUS (old)")
+		return errors.New("rotate-secrets needs MARSHMAIL_SECRET_KEY (new) and MARSHMAIL_SECRET_KEY_PREVIOUS (old)")
 	}
 	current, previous, err := cfg.SecretKeys()
 	if err != nil {

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/ratelimit"
+	"github.com/marshmail/marshmail-server/internal/ratelimit"
 )
 
 func TestRateLimit(t *testing.T) {

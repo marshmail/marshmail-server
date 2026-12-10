@@ -9,9 +9,9 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 
-	"github.com/silopost/silo-server/internal/ops"
-	silosync "github.com/silopost/silo-server/internal/sync"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 // storeKeyword changes a keyword of one message as another client
@@ -59,8 +59,8 @@ func (e *opsEnv) createLabel(name string, parent *int64, color *string) int64 {
 }
 
 // TestKeywordsWithOtherClient is DoD (a) of phase 4 (plan 3.7): a tag set in
-// another client becomes a Silo label within 5 s in INBOX (IDLE) and within
-// the polling interval elsewhere; a label set in Silo is a keyword the other
+// another client becomes a Marshmail label within 5 s in INBOX (IDLE) and within
+// the polling interval elsewhere; a label set in Marshmail is a keyword the other
 // client sees; slug collisions get _2 instead of a guessed mapping; rename
 // and delete change the keyword in every folder.
 func TestKeywordsWithOtherClient(t *testing.T) {
@@ -69,24 +69,24 @@ func TestKeywordsWithOtherClient(t *testing.T) {
 	e := newOpsEnv(t, imaptest.Full, 500*time.Millisecond, spec{"INBOX", 4}, spec{"Faktury", 2})
 	e.a.deps.Settings.PollInterval = poll
 	e.restart()
-	e.a.waitState(silosync.StateLive, 20*time.Second)
+	e.a.waitState(marshmailsync.StateLive, 20*time.Second)
 	time.Sleep(500 * time.Millisecond) // the idle connection is up after live
 
 	t.Run("tag in INBOX becomes a label within 5 s", func(t *testing.T) {
-		id, _ := e.thread("m1@silo.test")
-		e.storeKeyword("INBOX", "m1@silo.test", imap.StoreFlagsAdd, "Praca")
+		id, _ := e.thread("m1@marshmail.test")
+		e.storeKeyword("INBOX", "m1@marshmail.test", imap.StoreFlagsAdd, "Praca")
 		d := waitFor(t, 5*time.Second, "label Praca", func() bool { return e.a.labelsOf(id)["Praca"] })
-		t.Logf("INBOX tag -> Silo label in %s", d.Round(time.Millisecond))
+		t.Logf("INBOX tag -> Marshmail label in %s", d.Round(time.Millisecond))
 		if _, kw, state, ok := e.userLabel("Praca"); !ok || kw != "Praca" || state != "mirrored" {
 			t.Errorf("label Praca: %q %q %v", kw, state, ok)
 		}
-		e.storeKeyword("INBOX", "m1@silo.test", imap.StoreFlagsDel, "Praca")
+		e.storeKeyword("INBOX", "m1@marshmail.test", imap.StoreFlagsDel, "Praca")
 		waitFor(t, 5*time.Second, "label Praca removed", func() bool { return !e.a.labelsOf(id)["Praca"] })
 	})
 
 	t.Run("Thunderbird $label1 is Ważne", func(t *testing.T) {
-		id, _ := e.thread("m2@silo.test")
-		e.storeKeyword("INBOX", "m2@silo.test", imap.StoreFlagsAdd, "$label1")
+		id, _ := e.thread("m2@marshmail.test")
+		e.storeKeyword("INBOX", "m2@marshmail.test", imap.StoreFlagsAdd, "$label1")
 		waitFor(t, 5*time.Second, "label Ważne", func() bool { return e.a.labelsOf(id)["Ważne"] })
 		if _, kw, _, _ := e.userLabel("Ważne"); kw != "$label1" {
 			t.Errorf("keyword of Ważne = %q", kw)
@@ -94,29 +94,29 @@ func TestKeywordsWithOtherClient(t *testing.T) {
 	})
 
 	t.Run("tag in another folder within the polling interval", func(t *testing.T) {
-		id, _ := e.thread("m5@silo.test")
-		e.storeKeyword("Faktury", "m5@silo.test", imap.StoreFlagsAdd, "Klient")
+		id, _ := e.thread("m5@marshmail.test")
+		e.storeKeyword("Faktury", "m5@marshmail.test", imap.StoreFlagsAdd, "Klient")
 		d := waitFor(t, poll+5*time.Second, "label Klient", func() bool { return e.a.labelsOf(id)["Klient"] })
-		t.Logf("Faktury tag -> Silo label in %s (poll %s)", d.Round(time.Millisecond), poll)
+		t.Logf("Faktury tag -> Marshmail label in %s (poll %s)", d.Round(time.Millisecond), poll)
 	})
 
-	t.Run("Silo label is a keyword for the other client", func(t *testing.T) {
+	t.Run("Marshmail label is a keyword for the other client", func(t *testing.T) {
 		lid := e.createLabel("Do faktury", nil, nil)
-		e.modify("m6@silo.test", []ops.LabelRef{{ID: lid}}, nil)
-		waitFor(t, 10*time.Second, "keyword on the server", func() bool { return slices.Contains(e.flagsIn("Faktury", "m6@silo.test"), "Do_faktury") })
+		e.modify("m6@marshmail.test", []ops.LabelRef{{ID: lid}}, nil)
+		waitFor(t, 10*time.Second, "keyword on the server", func() bool { return slices.Contains(e.flagsIn("Faktury", "m6@marshmail.test"), "Do_faktury") })
 	})
 
 	t.Run("slug collision maps explicitly", func(t *testing.T) {
-		id3, _ := e.thread("m3@silo.test")
-		e.storeKeyword("INBOX", "m3@silo.test", imap.StoreFlagsAdd, "Zazolc")
+		id3, _ := e.thread("m3@marshmail.test")
+		e.storeKeyword("INBOX", "m3@marshmail.test", imap.StoreFlagsAdd, "Zazolc")
 		waitFor(t, 5*time.Second, "foreign tag imported", func() bool { return e.a.labelsOf(id3)["Zazolc"] })
 		lid := e.createLabel("Zażółć", nil, nil)
 		if _, kw, _, _ := e.userLabel("Zażółć"); kw != "Zazolc_2" {
 			t.Fatalf("keyword of Zażółć = %q, want Zazolc_2", kw)
 		}
-		id4, _ := e.thread("m4@silo.test")
-		e.modify("m4@silo.test", []ops.LabelRef{{ID: lid}}, nil)
-		waitFor(t, 10*time.Second, "Zazolc_2 on the server", func() bool { return slices.Contains(e.flagsIn("INBOX", "m4@silo.test"), "Zazolc_2") })
+		id4, _ := e.thread("m4@marshmail.test")
+		e.modify("m4@marshmail.test", []ops.LabelRef{{ID: lid}}, nil)
+		waitFor(t, 10*time.Second, "Zazolc_2 on the server", func() bool { return slices.Contains(e.flagsIn("INBOX", "m4@marshmail.test"), "Zazolc_2") })
 		e.waitNoJobs(5 * time.Second)
 		time.Sleep(time.Second) // the sync of the change
 		if l := e.a.labelsOf(id4); !l["Zażółć"] || l["Zazolc"] {
@@ -127,10 +127,10 @@ func TestKeywordsWithOtherClient(t *testing.T) {
 		}
 
 		// A tag known to the server only (PERMANENTFLAGS), never seen on a
-		// message by Silo, is not taken over either.
+		// message by Marshmail, is not taken over either.
 		e.stop()
-		e.storeKeyword("INBOX", "m4@silo.test", imap.StoreFlagsAdd, "Obcy")
-		e.storeKeyword("INBOX", "m4@silo.test", imap.StoreFlagsDel, "Obcy")
+		e.storeKeyword("INBOX", "m4@marshmail.test", imap.StoreFlagsAdd, "Obcy")
+		e.storeKeyword("INBOX", "m4@marshmail.test", imap.StoreFlagsDel, "Obcy")
 		e.start()
 		waitFor(t, 20*time.Second, "INBOX keyword list recorded", func() bool {
 			return e.a.int(`SELECT count(*) FROM mailbox_folders WHERE account_id = $1 AND role = 'inbox' AND 'Obcy' = ANY(permanent_flags)`, e.a.id) == 1
@@ -143,10 +143,10 @@ func TestKeywordsWithOtherClient(t *testing.T) {
 
 	t.Run("rename and delete change the keyword in every folder", func(t *testing.T) {
 		lid := e.createLabel("Projekt", nil, nil)
-		e.modify("m2@silo.test", []ops.LabelRef{{ID: lid}}, nil)
-		e.modify("m5@silo.test", []ops.LabelRef{{ID: lid}}, nil)
+		e.modify("m2@marshmail.test", []ops.LabelRef{{ID: lid}}, nil)
+		e.modify("m5@marshmail.test", []ops.LabelRef{{ID: lid}}, nil)
 		waitFor(t, 10*time.Second, "Projekt in both folders", func() bool {
-			return slices.Contains(e.flagsIn("INBOX", "m2@silo.test"), "Projekt") && slices.Contains(e.flagsIn("Faktury", "m5@silo.test"), "Projekt")
+			return slices.Contains(e.flagsIn("INBOX", "m2@marshmail.test"), "Projekt") && slices.Contains(e.flagsIn("Faktury", "m5@marshmail.test"), "Projekt")
 		})
 		e.waitNoJobs(5 * time.Second)
 		name := "Projekt Nowy"
@@ -154,11 +154,11 @@ func TestKeywordsWithOtherClient(t *testing.T) {
 			t.Fatal(err)
 		}
 		waitFor(t, 10*time.Second, "keyword renamed in both folders", func() bool {
-			a, b := e.flagsIn("INBOX", "m2@silo.test"), e.flagsIn("Faktury", "m5@silo.test")
+			a, b := e.flagsIn("INBOX", "m2@marshmail.test"), e.flagsIn("Faktury", "m5@marshmail.test")
 			return slices.Contains(a, "Projekt_Nowy") && !slices.Contains(a, "Projekt") && slices.Contains(b, "Projekt_Nowy") && !slices.Contains(b, "Projekt")
 		})
 		e.waitNoJobs(5 * time.Second)
-		id2, _ := e.thread("m2@silo.test")
+		id2, _ := e.thread("m2@marshmail.test")
 		if l := e.a.labelsOf(id2); !l["Projekt Nowy"] || l["Projekt"] {
 			t.Errorf("labels after rename: %v", l)
 		}
@@ -166,7 +166,7 @@ func TestKeywordsWithOtherClient(t *testing.T) {
 			t.Fatal(err)
 		}
 		waitFor(t, 10*time.Second, "keyword cleared in both folders", func() bool {
-			return !slices.Contains(e.flagsIn("INBOX", "m2@silo.test"), "Projekt_Nowy") && !slices.Contains(e.flagsIn("Faktury", "m5@silo.test"), "Projekt_Nowy")
+			return !slices.Contains(e.flagsIn("INBOX", "m2@marshmail.test"), "Projekt_Nowy") && !slices.Contains(e.flagsIn("Faktury", "m5@marshmail.test"), "Projekt_Nowy")
 		})
 		e.waitNoJobs(5 * time.Second)
 		time.Sleep(time.Second)
@@ -181,7 +181,7 @@ func TestKeywordsWithOtherClient(t *testing.T) {
 
 // TestKeywordFolderLimit: a Dovecot maildir folder keeps 26 keywords (plan
 // 3.7). Dovecot 2.4.5 accepts a 27th without an error (it keeps it only in
-// its index), so Silo counts the folder's PERMANENTFLAGS: a label keyword
+// its index), so Marshmail counts the folder's PERMANENTFLAGS: a label keyword
 // beyond the limit is not stored, the label becomes local in that folder
 // (keywordState partial with the folder in localOnlyFolders), keeps working
 // there and is still a keyword in other folders. The 26 keywords keep working.
@@ -191,24 +191,24 @@ func TestKeywordFolderLimit(t *testing.T) {
 	inbox := e.a.folderID("INBOX")
 	_, err := e.other.Select("INBOX", nil).Wait()
 	must(t, err)
-	uid := uidOf(t, e.other, "<m1@silo.test>")
+	uid := uidOf(t, e.other, "<m1@marshmail.test>")
 	var kws []imap.Flag
-	for i := 0; i < silosync.DefaultKeywordFolderLimit; i++ {
+	for i := 0; i < marshmailsync.DefaultKeywordFolderLimit; i++ {
 		kws = append(kws, imap.Flag("kw"+strconv.Itoa(i)))
 	}
 	_, err = e.other.Store(imap.UIDSetNum(uid), &imap.StoreFlags{Op: imap.StoreFlagsAdd, Silent: true, Flags: kws}, nil).Collect()
 	must(t, err)
-	id1, _ := e.thread("m1@silo.test")
+	id1, _ := e.thread("m1@marshmail.test")
 	waitFor(t, 10*time.Second, "26 tags imported", func() bool { return len(e.a.labelsOf(id1)) >= 26 })
 
 	lid := e.createLabel("Nadmiar", nil, nil)
-	id2, _ := e.thread("m2@silo.test")
-	e.modify("m2@silo.test", []ops.LabelRef{{ID: lid}}, sys("UNREAD"))
+	id2, _ := e.thread("m2@marshmail.test")
+	e.modify("m2@marshmail.test", []ops.LabelRef{{ID: lid}}, sys("UNREAD"))
 	e.waitNoJobs(10 * time.Second)
 	if e.a.int(`SELECT count(*) FROM label_folder_state WHERE label_id = $1 AND folder_id = $2`, lid, inbox) != 1 {
 		t.Fatal("label not local in INBOX")
 	}
-	if fl := e.flagsIn("INBOX", "m2@silo.test"); slices.Contains(fl, "Nadmiar") || !slices.Contains(fl, `\Seen`) {
+	if fl := e.flagsIn("INBOX", "m2@marshmail.test"); slices.Contains(fl, "Nadmiar") || !slices.Contains(fl, `\Seen`) {
 		t.Errorf("server flags of m2: %v", fl)
 	}
 	l, err := e.svc.GetLabel(ctx, e.a.userID, lid)
@@ -224,7 +224,7 @@ func TestKeywordFolderLimit(t *testing.T) {
 	}
 
 	// The label stays on m2 through a full resync (no keyword to judge by).
-	e.mgr.Worker(e.a.id).RequestResync(silosync.ResyncFull)
+	e.mgr.Worker(e.a.id).RequestResync(marshmailsync.ResyncFull)
 	time.Sleep(2 * time.Second)
 	if !e.a.labelsOf(id2)["Nadmiar"] {
 		t.Error("label lost after a full resync")
@@ -235,12 +235,12 @@ func TestKeywordFolderLimit(t *testing.T) {
 	if !ok {
 		t.Fatal("tag kw5 not imported")
 	}
-	e.modify("m3@silo.test", []ops.LabelRef{{ID: kwLabel}}, nil)
-	waitFor(t, 10*time.Second, "kw5 on m3", func() bool { return slices.Contains(e.flagsIn("INBOX", "m3@silo.test"), "kw5") })
+	e.modify("m3@marshmail.test", []ops.LabelRef{{ID: kwLabel}}, nil)
+	waitFor(t, 10*time.Second, "kw5 on m3", func() bool { return slices.Contains(e.flagsIn("INBOX", "m3@marshmail.test"), "kw5") })
 
 	// In another folder the label is a keyword as usual.
-	e.modify("m4@silo.test", []ops.LabelRef{{ID: lid}}, nil)
-	waitFor(t, 10*time.Second, "Nadmiar in Faktury", func() bool { return slices.Contains(e.flagsIn("Faktury", "m4@silo.test"), "Nadmiar") })
+	e.modify("m4@marshmail.test", []ops.LabelRef{{ID: lid}}, nil)
+	waitFor(t, 10*time.Second, "Nadmiar in Faktury", func() bool { return slices.Contains(e.flagsIn("Faktury", "m4@marshmail.test"), "Nadmiar") })
 	e.waitNoJobs(5 * time.Second)
 	if e.a.int(`SELECT count(*) FROM label_folder_state WHERE label_id = $1`, lid) != 1 {
 		t.Error("Faktury became local too")
@@ -261,13 +261,13 @@ func TestKeywordRejectedInFolder(t *testing.T) {
 		return nil
 	}
 	e.restart()
-	e.a.waitState(silosync.StateLive, 20*time.Second)
+	e.a.waitState(marshmailsync.StateLive, 20*time.Second)
 	lid := e.createLabel("Odrzucona", nil, nil)
-	e.modify("m3@silo.test", []ops.LabelRef{{ID: lid}}, sys("UNREAD"))
-	e.modify("m1@silo.test", []ops.LabelRef{{ID: lid}}, nil)
+	e.modify("m3@marshmail.test", []ops.LabelRef{{ID: lid}}, sys("UNREAD"))
+	e.modify("m1@marshmail.test", []ops.LabelRef{{ID: lid}}, nil)
 	e.waitNoJobs(10 * time.Second)
-	waitFor(t, 10*time.Second, "keyword in INBOX", func() bool { return slices.Contains(e.flagsIn("INBOX", "m1@silo.test"), "Odrzucona") })
-	if fl := e.flagsIn("Faktury", "m3@silo.test"); slices.Contains(fl, "Odrzucona") || !slices.Contains(fl, `\Seen`) {
+	waitFor(t, 10*time.Second, "keyword in INBOX", func() bool { return slices.Contains(e.flagsIn("INBOX", "m1@marshmail.test"), "Odrzucona") })
+	if fl := e.flagsIn("Faktury", "m3@marshmail.test"); slices.Contains(fl, "Odrzucona") || !slices.Contains(fl, `\Seen`) {
 		t.Errorf("Faktury flags: %v", fl)
 	}
 	l, err := e.svc.GetLabel(ctx, e.a.userID, lid)
@@ -275,11 +275,11 @@ func TestKeywordRejectedInFolder(t *testing.T) {
 	if l.KeywordState != "partial" || !slices.Equal(l.LocalOnlyFolders, []int64{e.a.folderID("Faktury")}) {
 		t.Errorf("label state: %s %v", l.KeywordState, l.LocalOnlyFolders)
 	}
-	id3, _ := e.thread("m3@silo.test")
+	id3, _ := e.thread("m3@marshmail.test")
 	if !e.a.labelsOf(id3)["Odrzucona"] {
 		t.Error("label lost on m3")
 	}
-	if e.a.int(`SELECT count(*) FROM events WHERE user_id = $1 AND type = 'account.error' AND payload->>'code' = $2`, e.a.userID, silosync.ErrCodeKeywords) != 0 {
+	if e.a.int(`SELECT count(*) FROM events WHERE user_id = $1 AND type = 'account.error' AND payload->>'code' = $2`, e.a.userID, marshmailsync.ErrCodeKeywords) != 0 {
 		t.Error("account.error for a per-folder rejection")
 	}
 	e.reconcile()

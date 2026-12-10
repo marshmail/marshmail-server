@@ -7,7 +7,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/auth"
 )
 
 // Error codes of mode local, TOTP and the admin panel (plan 5.3).
@@ -72,7 +72,7 @@ type changePasswordInput struct {
 // TOTPSetupBody is the response of POST /totp/setup.
 type TOTPSetupBody struct {
 	Secret     string `json:"secret" doc:"Base32 secret (no padding) for manual entry." example:"JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"`
-	OTPAuthURL string `json:"otpauthUrl" doc:"otpauth:// URI to show as a QR code." example:"otpauth://totp/Silo:ala@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Silo&algorithm=SHA1&digits=6&period=30"`
+	OTPAuthURL string `json:"otpauthUrl" doc:"otpauth:// URI to show as a QR code." example:"otpauth://totp/Marshmail:ala@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Marshmail&algorithm=SHA1&digits=6&period=30"`
 }
 
 // BackupCodesBody carries a new set of backup codes (shown once).
@@ -97,12 +97,12 @@ type secondFactorInput struct {
 	}
 }
 
-// registerLocalAuth adds the Silo password and TOTP endpoints (mode local;
+// registerLocalAuth adds the Marshmail password and TOTP endpoints (mode local;
 // 409 not_available in mode imap).
 func (d *deps) registerLocalAuth(a huma.API) {
 	huma.Register(a, d.secured(huma.Operation{
 		OperationID: "changePassword", Method: http.MethodPost, Path: "/session/password", Tags: []string{"session"},
-		Summary: "Change the Silo password", DefaultStatus: http.StatusNoContent,
+		Summary: "Change the Marshmail password", DefaultStatus: http.StatusNoContent,
 		Description: "Mode local only (409 not_available in mode imap, where the mailbox password is used). " +
 			"A wrong currentPassword is 403 invalid_credentials (throttled like sign-in). " +
 			"Every other session of the user is signed out; the current one stays.",

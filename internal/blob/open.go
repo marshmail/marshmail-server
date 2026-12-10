@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/silopost/silo-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/config"
 )
 
-// Open returns the blob store selected by SILO_BLOB_BACKEND (fs or s3).
+// Open returns the blob store selected by MARSHMAIL_BLOB_BACKEND (fs or s3).
 func Open(ctx context.Context, cfg config.Config) (BlobStore, error) {
 	switch cfg.BlobBackend {
 	case "", "fs":
@@ -20,5 +20,5 @@ func Open(ctx context.Context, cfg config.Config) (BlobStore, error) {
 			UseSSL: cfg.BlobS3UseSSL, PathStyle: cfg.BlobS3PathStyle,
 		})
 	}
-	return nil, fmt.Errorf("blob: unknown backend %q (SILO_BLOB_BACKEND must be fs or s3)", cfg.BlobBackend)
+	return nil, fmt.Errorf("blob: unknown backend %q (MARSHMAIL_BLOB_BACKEND must be fs or s3)", cfg.BlobBackend)
 }

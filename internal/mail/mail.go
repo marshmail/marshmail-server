@@ -11,7 +11,7 @@
 //	LocationVanished     UIDs that disappeared from a folder (plan 3.5.6)
 //	PurgeOrphans         called by the orphan_gc job
 //	IngestBody           phase C / on-demand body download
-//	Reconcile            consistency check behind `silo-server reconcile`
+//	Reconcile            consistency check behind `marshmail-server reconcile`
 //
 // This package is the only writer of message_labels rows of type system and
 // folder, of threads and of thread_labels (plan 4.4). Events are inserted into
@@ -24,7 +24,7 @@
 package mail
 
 import (
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
 )
 
 // DB is what the package needs from a pgx connection, transaction or pool.

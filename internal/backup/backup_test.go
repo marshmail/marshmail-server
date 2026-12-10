@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"slices"
@@ -13,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/backup"
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/filters"
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/secrets"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/backup"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/filters"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 // snapshot is what a backup must preserve (compared before and after).
@@ -53,17 +54,17 @@ FROM filters f JOIN users u ON u.id = f.user_id ORDER BY 1`),
 WHERE c.is_manual ORDER BY 1`),
 		history: s.strings(`SELECT a.username || '|' || h.query FROM search_history h JOIN accounts a ON a.id = h.account_id ORDER BY 1`),
 		drafts: s.strings(`
-SELECT d.silo_draft_id || '|' || m.message_id_hdr || '|' || d.subject || '|' || d.to_addrs::text || '|' || d.version || '|' ||
+SELECT d.marshmail_draft_id || '|' || m.message_id_hdr || '|' || d.subject || '|' || d.to_addrs::text || '|' || d.version || '|' ||
        cardinality(d.attachment_ids) || '|' || m.body_state || '|' || to_char(m.internal_date AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS')
 FROM drafts d JOIN messages m ON m.id = d.message_id ORDER BY 1`),
 		outbound: s.strings(`
-SELECT d.silo_draft_id || '|' || o.status || '|' || to_char(o.send_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS') || '|' ||
+SELECT d.marshmail_draft_id || '|' || o.status || '|' || to_char(o.send_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS') || '|' ||
        encode(m.raw_blob_sha256, 'hex') || '|' ||
        (SELECT count(*) FROM jobs j WHERE j.kind = 'send' AND j.status = 'pending' AND (j.payload->>'outboundId')::bigint = o.id
           AND j.run_at = o.send_at)
 FROM outbound o JOIN drafts d ON d.message_id = o.message_id JOIN messages m ON m.id = o.message_id ORDER BY 1`),
 		attachments: s.strings(`
-SELECT d.silo_draft_id || '|' || a.filename || '|' || encode(a.blob_sha256, 'hex') || '|' || b.kind || '|' || b.ref_count
+SELECT d.marshmail_draft_id || '|' || a.filename || '|' || encode(a.blob_sha256, 'hex') || '|' || b.kind || '|' || b.ref_count
 FROM attachments a JOIN drafts d ON d.message_id = a.message_id JOIN blobs b ON b.sha256 = a.blob_sha256 ORDER BY 1`),
 	}
 }
@@ -108,8 +109,8 @@ func TestExportImportRoundTrip(t *testing.T) {
 	appendMsg(t, cb, "INBOX", "b2@test", "Raport", "", 2*time.Hour)
 
 	src := startStack(t, newDB(t), newBlobs(t))
-	userA, accA := src.addAccount("anna@silo.test", addr, imaptest.User, imaptest.Pass)
-	userB, accB := src.addAccount("bartek@silo.test", addr, imaptest.User2, imaptest.Pass2)
+	userA, accA := src.addAccount("anna@marshmail.test", addr, imaptest.User, imaptest.Pass)
+	userB, accB := src.addAccount("bartek@marshmail.test", addr, imaptest.User2, imaptest.Pass2)
 	src.waitSettled("source initial sync")
 	if n := src.count(`SELECT count(*) FROM accounts WHERE keywords_supported`); n != 2 {
 		t.Fatalf("keywords_supported on %d accounts", n)
@@ -199,6 +200,21 @@ func TestExportImportRoundTrip(t *testing.T) {
 	}
 	src.stop()
 
+	// An export made by Silopost (the project's former name) still imports.
+	legacy := legacyExport(t, src.ring, exported)
+	legacyDB := newDB(t)
+	lst, err := backup.Import(ctx, legacyDB, strings.NewReader(legacy), backup.ImportOptions{Keys: keyring(t), Blobs: newBlobs(t)})
+	if err != nil {
+		t.Fatalf("import of a Silopost export: %v", err)
+	}
+	if lst.Users != 2 || lst.Accounts != 2 || lst.Drafts != 2 || lst.Outbound != 1 {
+		t.Errorf("Silopost export import stats: %+v", lst)
+	}
+	var emptyIDs int
+	if err := legacyDB.QueryRow(ctx, `SELECT count(*) FROM drafts WHERE marshmail_draft_id = ''`).Scan(&emptyIDs); err != nil || emptyIDs != 0 {
+		t.Errorf("drafts without an id after a Silopost import: %d (%v)", emptyIDs, err)
+	}
+
 	// A section from a newer server is skipped with a warning.
 	doc := strings.Replace(exported, `"sections":{`, `"sections":{"futureSection":[{"x":1}],`, 1)
 
@@ -221,10 +237,10 @@ func TestExportImportRoundTrip(t *testing.T) {
 	tgt := startStack(t, dst, dstBlobs)
 	tgt.waitSettled("target sync and restore")
 
-	newA := tgt.id(`SELECT a.id FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = 'anna@silo.test'`)
-	newB := tgt.id(`SELECT a.id FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = 'bartek@silo.test'`)
-	newUA := tgt.id(`SELECT id FROM users WHERE email = 'anna@silo.test'`)
-	newUB := tgt.id(`SELECT id FROM users WHERE email = 'bartek@silo.test'`)
+	newA := tgt.id(`SELECT a.id FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = 'anna@marshmail.test'`)
+	newB := tgt.id(`SELECT a.id FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = 'bartek@marshmail.test'`)
+	newUA := tgt.id(`SELECT id FROM users WHERE email = 'anna@marshmail.test'`)
+	newUB := tgt.id(`SELECT id FROM users WHERE email = 'bartek@marshmail.test'`)
 	after := tgt.snapshot(newUA, newA, newUB, newB)
 	before.compare(t, after)
 
@@ -290,7 +306,7 @@ SELECT t || '=' || n FROM (
 		t.Fatal(err)
 	}
 	if _, err := backup.Import(ctx, newDB(t), strings.NewReader(exported), backup.ImportOptions{Keys: other, Blobs: newBlobs(t)}); err == nil ||
-		!strings.Contains(err.Error(), "SILO_SECRET_KEY") {
+		!strings.Contains(err.Error(), "MARSHMAIL_SECRET_KEY") {
 		t.Errorf("import with another key: %v", err)
 	}
 }
@@ -316,7 +332,55 @@ func TestExportNoLocalBlobs(t *testing.T) {
 	if _, err := backup.Import(ctx, s.pool, strings.NewReader(`{"format":"other","version":1,"sections":{}}`), backup.ImportOptions{Keys: s.ring}); !errors.Is(err, backup.ErrFormat) {
 		t.Errorf("foreign document: %v", err)
 	}
-	if _, err := backup.Import(ctx, s.pool, strings.NewReader(`{"format":"silo-metadata","version":99,"sections":{}}`), backup.ImportOptions{Keys: s.ring}); !errors.Is(err, backup.ErrFormat) {
+	if _, err := backup.Import(ctx, s.pool, strings.NewReader(`{"format":"marshmail-metadata","version":99,"sections":{}}`), backup.ImportOptions{Keys: s.ring}); !errors.Is(err, backup.ErrFormat) {
 		t.Errorf("newer version: %v", err)
 	}
+}
+
+// legacyExport turns an export into one made by Silopost, the project's former
+// name: the old format name and draft key, and the secrets sealed with the old
+// additional data.
+func legacyExport(t *testing.T, ring *secrets.Keyring, doc string) string {
+	t.Helper()
+	const oldFormat = "silo-metadata"
+	var parsed struct {
+		Sections struct {
+			Users    []backup.User    `json:"users"`
+			Accounts []backup.Account `json:"accounts"`
+		} `json:"sections"`
+	}
+	if err := json.Unmarshal([]byte(doc), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	reseal := func(sealed, from, to []byte) {
+		t.Helper()
+		plain, err := ring.Decrypt(sealed, from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resealed, err := ring.Encrypt(plain, to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		was, _ := json.Marshal(sealed)
+		now, _ := json.Marshal(resealed)
+		if !strings.Contains(doc, string(was)) {
+			t.Fatalf("sealed secret %s not in the export", was)
+		}
+		doc = strings.Replace(doc, string(was), string(now), 1)
+	}
+	for _, a := range parsed.Sections.Accounts {
+		reseal(a.SecretEnc, backup.AccountAAD(backup.Format, a.AccountRef), backup.AccountAAD(oldFormat, a.AccountRef))
+	}
+	for _, u := range parsed.Sections.Users {
+		if u.TOTPSecretEnc != nil {
+			reseal(u.TOTPSecretEnc, backup.TOTPAAD(backup.Format, u.Email), backup.TOTPAAD(oldFormat, u.Email))
+		}
+	}
+	header := `"format":"` + backup.Format + `"`
+	if !strings.Contains(doc, header) || !strings.Contains(doc, `"marshmailDraftId":`) {
+		t.Fatalf("export without %s or marshmailDraftId", header)
+	}
+	doc = strings.Replace(doc, header, `"format":"`+oldFormat+`"`, 1)
+	return strings.ReplaceAll(doc, `"marshmailDraftId":`, `"siloDraftId":`)
 }

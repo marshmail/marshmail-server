@@ -14,8 +14,8 @@ import (
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-sasl"
 
-	"github.com/silopost/silo-server/internal/imapx"
-	"github.com/silopost/silo-server/internal/netx"
+	"github.com/marshmail/marshmail-server/internal/imapx"
+	"github.com/marshmail/marshmail-server/internal/netx"
 )
 
 // probeTimeout bounds each protocol check as a whole.
@@ -51,7 +51,7 @@ type endpoint struct {
 	TLS      string
 	Username string
 	Password string
-	Insecure bool // skip certificate verification (SILO_ALLOW_INSECURE_TRANSPORT)
+	Insecure bool // skip certificate verification (MARSHMAIL_ALLOW_INSECURE_TRANSPORT)
 	// Dial opens the TCP connections: the anti-SSRF dialer of the host (set
 	// by resolve); net.Dialer when nil (tests).
 	Dial netx.DialFunc
@@ -180,7 +180,7 @@ func probeSMTP(ctx context.Context, e endpoint) ProtocolResult {
 			_ = conn.Close()
 		}
 	}()
-	tlsCfg := &tls.Config{ServerName: e.Host, InsecureSkipVerify: e.Insecure} //nolint:gosec // opt-in via SILO_ALLOW_INSECURE_TRANSPORT
+	tlsCfg := &tls.Config{ServerName: e.Host, InsecureSkipVerify: e.Insecure} //nolint:gosec // opt-in via MARSHMAIL_ALLOW_INSECURE_TRANSPORT
 	st.run("connect", func() (string, error) {
 		var err error
 		conn, err = e.dial(ctx)
@@ -204,7 +204,7 @@ func probeSMTP(ctx context.Context, e endpoint) ProtocolResult {
 		return "", nil
 	})
 	st.run("ehlo", func() (string, error) {
-		if err := c.Hello("silo.invalid"); err != nil {
+		if err := c.Hello("marshmail.invalid"); err != nil {
 			return "", err
 		}
 		return "", nil

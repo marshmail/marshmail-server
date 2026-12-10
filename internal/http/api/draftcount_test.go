@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/http/api"
 )
 
 // TestThreadDraftCount: Thread.draftCount (and draftId) in the thread list and
@@ -15,7 +15,7 @@ import (
 func TestThreadDraftCount(t *testing.T) {
 	s := newSendEnv(t)
 	ctx := context.Background()
-	origID, threadID := s.ingest(1, "From: Jan Kowalski <jan@firma.pl>\r\nTo: silo@silo.test\r\nSubject: Szkice\r\n"+
+	origID, threadID := s.ingest(1, "From: Jan Kowalski <jan@firma.pl>\r\nTo: marshmail@marshmail.test\r\nSubject: Szkice\r\n"+
 		"Message-ID: <drafts@firma.pl>\r\n\r\n")
 	tid := id36("t_", threadID)
 

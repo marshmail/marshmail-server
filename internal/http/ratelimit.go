@@ -9,19 +9,19 @@ import (
 	"strings"
 	"time"
 
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/ratelimit"
-	"github.com/silopost/silo-server/internal/seclog"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/ratelimit"
+	"github.com/marshmail/marshmail-server/internal/seclog"
 )
 
 // RateLimits are the per-client-IP limits of the API (plan 3.15).
 type RateLimits struct {
 	// API applies to /api/v1/* except /api/v1/events (a long-lived stream,
 	// capped per user by the API instead) and the Auth endpoints
-	// (SILO_RATE_LIMIT_API).
+	// (MARSHMAIL_RATE_LIMIT_API).
 	API ratelimit.Limit
 	// Auth applies to POST /session, POST /session/password and /totp/*
-	// (SILO_RATE_LIMIT_AUTH). The per-login limit stays in internal/auth.
+	// (MARSHMAIL_RATE_LIMIT_AUTH). The per-login limit stays in internal/auth.
 	Auth ratelimit.Limit
 	// Now is the clock (time.Now when nil).
 	Now func() time.Time
@@ -74,7 +74,7 @@ func writeRateLimited(w http.ResponseWriter, wait time.Duration) {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(http.StatusTooManyRequests)
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"type":   "https://silo.dev/errors/rate-limited",
+		"type":   "https://marshmail.dev/errors/rate-limited",
 		"title":  http.StatusText(http.StatusTooManyRequests),
 		"status": http.StatusTooManyRequests,
 		"detail": "Too many requests, try again later.",

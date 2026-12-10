@@ -13,11 +13,11 @@ import (
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/ops"
-	silosync "github.com/silopost/silo-server/internal/sync"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // opsEnv is an account behind a recording proxy, synced by a Manager with
@@ -30,7 +30,7 @@ type opsEnv struct {
 	svc   *ops.Service
 	stop  func()
 	other *imapclient.Client
-	mgr   *silosync.Manager
+	mgr   *marshmailsync.Manager
 	// extra registers more job handlers (e.g. drafts send) on restart.
 	extra func(*worker.Worker)
 }
@@ -51,12 +51,12 @@ func newOpsEnv(t *testing.T, p imaptest.Profile, window time.Duration, specs ...
 }
 
 // start runs a Manager and job queue for the account (stop + start = restart
-// of silo-server).
+// of marshmail-server).
 func (e *opsEnv) start() {
 	ctx, cancel := context.WithCancel(context.Background())
 	jobs := worker.New(worker.Options{Pool: testPool, PollInterval: 100 * time.Millisecond,
 		Backoff: func(int) time.Duration { return 200 * time.Millisecond }})
-	m := silosync.NewManager(*e.a.deps)
+	m := marshmailsync.NewManager(*e.a.deps)
 	m.RegisterJobs(jobs)
 	e.svc.RegisterJobs(jobs) // snooze_wake
 	if e.extra != nil {
@@ -175,17 +175,17 @@ func testWriteBack(t *testing.T, p imaptest.Profile) {
 	e := newOpsEnv(t, p, window, spec{"INBOX", 12})
 
 	t.Run("archive creates Archive and moves", func(t *testing.T) {
-		id, th := e.thread("m1@silo.test")
-		r := e.modify("m1@silo.test", nil, sys("INBOX"))
+		id, th := e.thread("m1@marshmail.test")
+		r := e.modify("m1@marshmail.test", nil, sys("INBOX"))
 		l := e.a.labelsOf(id)
 		if l["INBOX"] || !l["ARCHIVE"] || r.OperationID == "" || r.UndoUntil == nil || len(r.Threads) != 1 || !r.Threads[0].PendingSync {
 			t.Fatalf("after modify: labels %v result %+v", l, r)
 		}
-		if f := e.serverFolders("m1@silo.test"); !slices.Equal(f, []string{"INBOX"}) {
+		if f := e.serverFolders("m1@marshmail.test"); !slices.Equal(f, []string{"INBOX"}) {
 			t.Errorf("server changed inside the undo window: %v", f)
 		}
 		waitFor(t, 10*time.Second, "archived on the server", func() bool {
-			return slices.Equal(e.serverFolders("m1@silo.test"), []string{"Archive"})
+			return slices.Equal(e.serverFolders("m1@marshmail.test"), []string{"Archive"})
 		})
 		e.waitNoJobs(5 * time.Second)
 		waitFor(t, 5*time.Second, "pending cleared", func() bool {
@@ -204,20 +204,20 @@ func testWriteBack(t *testing.T, p imaptest.Profile) {
 
 	t.Run("star", func(t *testing.T) {
 		start := time.Now()
-		e.modify("m2@silo.test", sys("STARRED"), nil)
-		waitFor(t, 5*time.Second, `\Flagged on the server`, func() bool { return slices.Contains(e.serverFlags("m2@silo.test"), `\Flagged`) })
+		e.modify("m2@marshmail.test", sys("STARRED"), nil)
+		waitFor(t, 5*time.Second, `\Flagged on the server`, func() bool { return slices.Contains(e.serverFlags("m2@marshmail.test"), `\Flagged`) })
 		t.Logf("%s: STARRED -> \\Flagged on the server in %s", p, time.Since(start).Round(time.Millisecond))
 	})
 
 	t.Run("user label as keyword", func(t *testing.T) {
 		var lid int64
 		must(t, testPool.QueryRow(context.Background(), `INSERT INTO labels (user_id, account_id, name, type) VALUES ($1, $2, 'Projekt X', 'user') RETURNING id`, e.a.userID, e.a.id).Scan(&lid))
-		e.modify("m3@silo.test", []ops.LabelRef{{ID: lid}}, nil)
-		id, _ := e.thread("m3@silo.test")
+		e.modify("m3@marshmail.test", []ops.LabelRef{{ID: lid}}, nil)
+		id, _ := e.thread("m3@marshmail.test")
 		if !e.a.labelsOf(id)["Projekt X"] {
 			t.Fatal("label not applied locally")
 		}
-		waitFor(t, 5*time.Second, "keyword on the server", func() bool { return slices.Contains(e.serverFlags("m3@silo.test"), "Projekt_X") })
+		waitFor(t, 5*time.Second, "keyword on the server", func() bool { return slices.Contains(e.serverFlags("m3@marshmail.test"), "Projekt_X") })
 		e.waitNoJobs(5 * time.Second)
 		if !e.a.labelsOf(id)["Projekt X"] {
 			t.Error("label lost after the write-back")
@@ -225,9 +225,9 @@ func testWriteBack(t *testing.T, p imaptest.Profile) {
 	})
 
 	t.Run("undo inside the window", func(t *testing.T) {
-		id, _ := e.thread("m4@silo.test")
+		id, _ := e.thread("m4@marshmail.test")
 		moves := e.px.count("MOVE") + e.px.count("COPY")
-		r := e.modify("m4@silo.test", nil, sys("INBOX"))
+		r := e.modify("m4@marshmail.test", nil, sys("INBOX"))
 		if _, err := e.svc.Undo(context.Background(), e.a.userID, r.OperationID, "test"); err != nil {
 			t.Fatal(err)
 		}
@@ -235,7 +235,7 @@ func testWriteBack(t *testing.T, p imaptest.Profile) {
 			t.Errorf("labels after undo: %v", l)
 		}
 		time.Sleep(window + time.Second)
-		if f := e.serverFolders("m4@silo.test"); !slices.Equal(f, []string{"INBOX"}) || e.px.count("MOVE")+e.px.count("COPY") != moves {
+		if f := e.serverFolders("m4@marshmail.test"); !slices.Equal(f, []string{"INBOX"}) || e.px.count("MOVE")+e.px.count("COPY") != moves {
 			t.Errorf("server saw an undone operation: %v", f)
 		}
 		if _, err := e.svc.Undo(context.Background(), e.a.userID, r.OperationID, "test"); err != ops.ErrNotFound {
@@ -244,8 +244,8 @@ func testWriteBack(t *testing.T, p imaptest.Profile) {
 	})
 
 	t.Run("sync during the window keeps the change", func(t *testing.T) {
-		id, _ := e.thread("m5@silo.test")
-		e.modify("m5@silo.test", nil, sys("INBOX"))
+		id, _ := e.thread("m5@marshmail.test")
+		e.modify("m5@marshmail.test", nil, sys("INBOX"))
 		_, err := testPool.Exec(context.Background(), `UPDATE mailbox_folders SET last_sync_at = NULL WHERE account_id = $1 AND role = 'inbox'`, e.a.id)
 		must(t, err)
 		e.mgr.Worker(e.a.id).RequestResync("full")
@@ -255,14 +255,14 @@ func testWriteBack(t *testing.T, p imaptest.Profile) {
 		if l := e.a.labelsOf(id); l["INBOX"] {
 			t.Errorf("sync undid the pending archive: %v", l)
 		}
-		waitFor(t, 10*time.Second, "archived", func() bool { return slices.Equal(e.serverFolders("m5@silo.test"), []string{"Archive"}) })
+		waitFor(t, 10*time.Second, "archived", func() bool { return slices.Equal(e.serverFolders("m5@marshmail.test"), []string{"Archive"}) })
 	})
 
 	t.Run("message gone before the job runs", func(t *testing.T) {
 		before := e.a.int(`SELECT count(*) FROM events WHERE user_id = $1 AND type = 'operation.failed' AND payload->>'reason' = 'message_gone' AND payload->>'kind' = 'move'`, e.a.userID)
-		e.modify("m6@silo.test", nil, sys("INBOX"))
+		e.modify("m6@marshmail.test", nil, sys("INBOX"))
 		selectInbox(t, e.other)
-		uid := uidOf(t, e.other, "<m6@silo.test>")
+		uid := uidOf(t, e.other, "<m6@marshmail.test>")
 		_, err := e.other.Store(imap.UIDSetNum(uid), &imap.StoreFlags{Op: imap.StoreFlagsAdd, Silent: true, Flags: []imap.Flag{imap.FlagDeleted}}, nil).Collect()
 		must(t, err)
 		must(t, e.other.Expunge().Close())
@@ -273,25 +273,25 @@ func testWriteBack(t *testing.T, p imaptest.Profile) {
 	})
 
 	t.Run("moved elsewhere before the job runs", func(t *testing.T) {
-		e.modify("m7@silo.test", nil, sys("INBOX"))
+		e.modify("m7@marshmail.test", nil, sys("INBOX"))
 		selectInbox(t, e.other)
-		uid := uidOf(t, e.other, "<m7@silo.test>")
+		uid := uidOf(t, e.other, "<m7@marshmail.test>")
 		_, err := e.other.Move(imap.UIDSetNum(uid), "Faktury").Wait()
 		must(t, err)
-		waitFor(t, 10*time.Second, "archived from Faktury", func() bool { return slices.Equal(e.serverFolders("m7@silo.test"), []string{"Archive"}) })
+		waitFor(t, 10*time.Second, "archived from Faktury", func() bool { return slices.Equal(e.serverFolders("m7@marshmail.test"), []string{"Archive"}) })
 	})
 
 	t.Run("trash, untrash, delete", func(t *testing.T) {
-		id, th := e.thread("m8@silo.test")
+		id, th := e.thread("m8@marshmail.test")
 		if _, err := e.svc.Trash(context.Background(), e.a.userID, []int64{th}, ""); err != nil {
 			t.Fatal(err)
 		}
-		waitFor(t, 10*time.Second, "in Trash", func() bool { return slices.Equal(e.serverFolders("m8@silo.test"), []string{"Trash"}) })
+		waitFor(t, 10*time.Second, "in Trash", func() bool { return slices.Equal(e.serverFolders("m8@marshmail.test"), []string{"Trash"}) })
 		e.waitNoJobs(5 * time.Second)
 		if _, err := e.svc.Untrash(context.Background(), e.a.userID, []int64{th}, ""); err != nil {
 			t.Fatal(err)
 		}
-		waitFor(t, 10*time.Second, "back in INBOX", func() bool { return slices.Equal(e.serverFolders("m8@silo.test"), []string{"INBOX"}) })
+		waitFor(t, 10*time.Second, "back in INBOX", func() bool { return slices.Equal(e.serverFolders("m8@marshmail.test"), []string{"INBOX"}) })
 		e.waitNoJobs(5 * time.Second)
 		if _, err := e.svc.Delete(context.Background(), e.a.userID, []int64{th}, ""); err == nil {
 			t.Error("delete outside Trash accepted")
@@ -306,11 +306,11 @@ func testWriteBack(t *testing.T, p imaptest.Profile) {
 		if _, err := e.svc.Delete(context.Background(), e.a.userID, []int64{th}, ""); err != nil {
 			t.Fatal(err)
 		}
-		waitFor(t, 10*time.Second, "deleted on the server", func() bool { return len(e.serverFolders("m8@silo.test")) == 0 })
+		waitFor(t, 10*time.Second, "deleted on the server", func() bool { return len(e.serverFolders("m8@marshmail.test")) == 0 })
 	})
 
 	t.Run("not modifiable", func(t *testing.T) {
-		_, th := e.thread("m9@silo.test")
+		_, th := e.thread("m9@marshmail.test")
 		for _, k := range []string{"SENT", "DRAFT", "SNOOZED", "SCHEDULED", "ARCHIVE"} {
 			if _, err := e.svc.ModifyLabels(context.Background(), ops.Modify{UserID: e.a.userID, ThreadIDs: []int64{th}, Add: sys(k)}); err == nil {
 				t.Errorf("+%s accepted", k)
@@ -321,31 +321,31 @@ func testWriteBack(t *testing.T, p imaptest.Profile) {
 	t.Run("restart keeps the job and moves once", func(t *testing.T) {
 		e.stop()
 		// A pending archive survives the restart ...
-		e.modify("m10@silo.test", nil, sys("INBOX"))
+		e.modify("m10@marshmail.test", nil, sys("INBOX"))
 		// ... and one whose MOVE already happened (another client, or a crash
 		// after the server answered) is not moved twice.
-		e.modify("m11@silo.test", nil, sys("INBOX"))
+		e.modify("m11@marshmail.test", nil, sys("INBOX"))
 		selectInbox(t, e.other)
-		uid := uidOf(t, e.other, "<m11@silo.test>")
+		uid := uidOf(t, e.other, "<m11@marshmail.test>")
 		_, err := e.other.Move(imap.UIDSetNum(uid), "Archive").Wait()
 		must(t, err)
 		e.start()
 		waitFor(t, 15*time.Second, "both archived once", func() bool {
-			return slices.Equal(e.serverFolders("m10@silo.test"), []string{"Archive"}) &&
-				slices.Equal(e.serverFolders("m11@silo.test"), []string{"Archive"})
+			return slices.Equal(e.serverFolders("m10@marshmail.test"), []string{"Archive"}) &&
+				slices.Equal(e.serverFolders("m11@marshmail.test"), []string{"Archive"})
 		})
 		e.waitNoJobs(10 * time.Second)
 		time.Sleep(time.Second)
-		if f := e.serverFolders("m11@silo.test"); !slices.Equal(f, []string{"Archive"}) {
+		if f := e.serverFolders("m11@marshmail.test"); !slices.Equal(f, []string{"Archive"}) {
 			t.Errorf("m11 on the server: %v", f)
 		}
 	})
 
 	t.Run("undo after the window moves back", func(t *testing.T) {
-		id, _ := e.thread("m12@silo.test")
-		r := e.modify("m12@silo.test", nil, sys("INBOX"))
+		id, _ := e.thread("m12@marshmail.test")
+		r := e.modify("m12@marshmail.test", nil, sys("INBOX"))
 		waitFor(t, 10*time.Second, "archived on the server", func() bool {
-			return slices.Equal(e.serverFolders("m12@silo.test"), []string{"Archive"})
+			return slices.Equal(e.serverFolders("m12@marshmail.test"), []string{"Archive"})
 		})
 		e.waitNoJobs(5 * time.Second)
 		u, err := e.svc.Undo(context.Background(), e.a.userID, r.OperationID, "test")
@@ -357,7 +357,7 @@ func testWriteBack(t *testing.T, p imaptest.Profile) {
 			t.Errorf("labels right after the late undo: %v", l)
 		}
 		waitFor(t, 15*time.Second, "back in INBOX on the server", func() bool {
-			return slices.Equal(e.serverFolders("m12@silo.test"), []string{"INBOX"})
+			return slices.Equal(e.serverFolders("m12@marshmail.test"), []string{"INBOX"})
 		})
 		e.waitNoJobs(5 * time.Second)
 		if l := e.a.labelsOf(id); !l["INBOX"] || l["ARCHIVE"] {
@@ -377,7 +377,7 @@ func TestCoalesceMarkRead(t *testing.T) {
 	e := newOpsEnv(t, imaptest.Full, time.Second, spec{"INBOX", 10})
 	e.stop()
 	for i := 1; i <= 10; i++ {
-		e.modify("m"+strconv.Itoa(i)+"@silo.test", nil, sys("UNREAD"))
+		e.modify("m"+strconv.Itoa(i)+"@marshmail.test", nil, sys("UNREAD"))
 	}
 	if n := e.a.int(`SELECT count(*) FROM jobs WHERE account_id = $1 AND kind = 'imap_op'`, e.a.id); n != 1 {
 		t.Fatalf("%d jobs after 10 mark-read, want 1", n)
@@ -393,14 +393,14 @@ func TestCoalesceMarkRead(t *testing.T) {
 	}
 	t.Logf("10 mark-read -> %d UID STORE", e.px.count("UID STORE", `\Seen`)-before)
 	for i := 1; i <= 10; i++ {
-		if !slices.Contains(e.serverFlags("m"+strconv.Itoa(i)+"@silo.test"), `\Seen`) {
+		if !slices.Contains(e.serverFlags("m"+strconv.Itoa(i)+"@marshmail.test"), `\Seen`) {
 			t.Errorf("m%d not \\Seen on the server", i)
 		}
 	}
 	// An inverse change cancels a queued one: +UNREAD then -UNREAD = nothing.
 	e.stop()
-	e.modify("m1@silo.test", sys("UNREAD"), nil)
-	e.modify("m1@silo.test", nil, sys("UNREAD"))
+	e.modify("m1@marshmail.test", sys("UNREAD"), nil)
+	e.modify("m1@marshmail.test", nil, sys("UNREAD"))
 	if n := e.a.int(`SELECT count(*) FROM jobs WHERE account_id = $1 AND kind = 'imap_op'`, e.a.id); n != 0 {
 		t.Errorf("%d jobs after +UNREAD -UNREAD", n)
 	}
@@ -420,7 +420,7 @@ func testConcurrent(t *testing.T, p imaptest.Profile) {
 	const n = 16
 	e := newOpsEnv(t, p, 300*time.Millisecond, spec{"INBOX", n})
 	rng := rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 7))
-	hdr := func() string { return "m" + strconv.Itoa(1+rng.IntN(n)) + "@silo.test" }
+	hdr := func() string { return "m" + strconv.Itoa(1+rng.IntN(n)) + "@marshmail.test" }
 	changes := [][2][]ops.LabelRef{
 		{nil, sys("INBOX")}, {sys("INBOX"), nil}, {sys("STARRED"), nil}, {nil, sys("STARRED")},
 		{sys("UNREAD"), nil}, {nil, sys("UNREAD")}, {sys("TRASH"), nil}, {nil, sys("TRASH")},
@@ -473,7 +473,7 @@ func testConcurrent(t *testing.T, p imaptest.Profile) {
 	time.Sleep(500 * time.Millisecond)
 	e.reconcile()
 	for i := 1; i <= n; i++ {
-		h := "m" + strconv.Itoa(i) + "@silo.test"
+		h := "m" + strconv.Itoa(i) + "@marshmail.test"
 		server := e.serverFolders(h)
 		rows, err := testPool.Query(context.Background(), `
 SELECT f.name FROM message_locations l JOIN mailbox_folders f ON f.id = l.folder_id JOIN messages m ON m.id = l.message_id

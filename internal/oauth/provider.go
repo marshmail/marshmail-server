@@ -12,11 +12,11 @@ import (
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/endpoints"
 
-	"github.com/silopost/silo-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/config"
 )
 
-// CallbackPath is the path of the redirect URI under SILO_PUBLIC_URL; %s is
-// the provider name. The admin registers SILO_PUBLIC_URL + this path with the
+// CallbackPath is the path of the redirect URI under MARSHMAIL_PUBLIC_URL; %s is
+// the provider name. The admin registers MARSHMAIL_PUBLIC_URL + this path with the
 // provider. It must match the API route (internal/http/api, Prefix +
 // "/oauth/{provider}/callback").
 const CallbackPath = "/api/v1/oauth/%s/callback"
@@ -45,7 +45,7 @@ type Provider struct {
 	// RefreshScopes sends the scopes with every refresh_token grant
 	// (Microsoft identity platform v2.0).
 	RefreshScopes bool
-	// SentAppend is accounts.sent_append of its accounts: whether Silo saves
+	// SentAppend is accounts.sent_append of its accounts: whether Marshmail saves
 	// sent mail to the Sent folder itself.
 	SentAppend bool
 }
@@ -103,7 +103,7 @@ func NewProviders(c config.OAuthConfig) map[string]*Provider {
 			// Exchange Online offers SMTP AUTH only on 587 with STARTTLS.
 			SMTP: Server{Host: "smtp.office365.com", Port: 587, TLS: config.TLSStartTLS},
 			// Plan 3.9: Exchange Online saves mail submitted with SMTP AUTH
-			// in Sent Items itself (as Gmail does); a copy appended by Silo
+			// in Sent Items itself (as Gmail does); a copy appended by Marshmail
 			// would show twice in other clients.
 			SentAppend: false,
 		}

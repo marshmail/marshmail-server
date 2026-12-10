@@ -8,7 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/ops"
 )
 
 // Error codes of undo (plan 5.3).
@@ -21,7 +21,7 @@ const (
 
 type undoInput struct {
 	ID     string `path:"id" doc:"operationId returned by a modify, trash, untrash, delete or undo request."`
-	Client string `header:"X-Silo-Client" doc:"Client id, echoed as origin in the events it causes."`
+	Client string `header:"X-Marshmail-Client" doc:"Client id, echoed as origin in the events it causes."`
 }
 
 func (d *deps) registerOperations(a huma.API) {

@@ -11,7 +11,7 @@ import (
 	"github.com/emersion/go-imap/v2"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mail"
 )
 
 // draftFlags are the flags of a draft saved in the Drafts folder (plan 3.8).
@@ -63,7 +63,7 @@ func appendRaw(ctx context.Context, c *conn, f *opFolder, raw []byte, flags []st
 	return uint32(data.UID), nil
 }
 
-// appendSent saves a message sent by Silo in the Sent folder (plan 3.9 step
+// appendSent saves a message sent by Marshmail in the Sent folder (plan 3.9 step
 // 5: job append with toRole sent, enqueued only when accounts.sent_append):
 // APPEND of the sent bytes (messages.raw_blob_sha256) with (\Seen); the copy
 // is recorded as a location of the message right away when the server reports
@@ -114,7 +114,7 @@ ON CONFLICT (folder_id, uid) DO NOTHING`, f.id, int64(uid), msgID, sentFlags)
 }
 
 // draftCopies returns the UIDs in folder f (selected) of the copies of a draft:
-// the messages with its X-Silo-Draft-Id plus the given known UIDs, without
+// the messages with its X-Marshmail-Draft-Id plus the given known UIDs, without
 // copies already flagged \Deleted.
 func draftCopies(ctx context.Context, c *conn, draftID string, known []uint32) ([]uint32, error) {
 	out := slices.Clone(known)
@@ -122,8 +122,12 @@ func draftCopies(ctx context.Context, c *conn, draftID string, known []uint32) (
 		var data *imap.SearchData
 		err := c.await(ctx, 0, func() error {
 			var err error
+			// Copies saved before the rename from Silopost carry the legacy header.
 			data, err = c.imap().UIDSearch(&imap.SearchCriteria{
-				Header:  []imap.SearchCriteriaHeaderField{{Key: mail.HeaderSiloDraftID, Value: draftID}},
+				Or: [][2]imap.SearchCriteria{{
+					{Header: []imap.SearchCriteriaHeaderField{{Key: mail.HeaderMarshmailDraftID, Value: draftID}}},
+					{Header: []imap.SearchCriteriaHeaderField{{Key: mail.HeaderLegacyDraftID, Value: draftID}}},
+				}},
 				NotFlag: []imap.Flag{imap.FlagDeleted},
 			}, nil).Wait()
 			return err
@@ -156,7 +160,7 @@ func expungeUIDs(ctx context.Context, c *conn, uids []uint32) error {
 
 // appendDraft saves the current version of a local draft in the Drafts folder
 // (plan 3.8 step 2): APPEND with (\Draft \Seen), then the older copies (same
-// X-Silo-Draft-Id, or known locations of the message in Drafts) are deleted.
+// X-Marshmail-Draft-Id, or known locations of the message in Drafts) are deleted.
 // The new copy is recorded as a location of the draft's message right away
 // (APPENDUID, or the highest UID of the copies without UIDPLUS) and
 // drafts.server_synced_version set. A draft discarded meanwhile is skipped.
@@ -187,7 +191,7 @@ func (s *session) appendDraft(ctx context.Context, c *conn, folders map[int64]*o
 	if err != nil {
 		return nil, 0, err
 	}
-	copies, err := draftCopies(ctx, c, d.SiloDraftID, known)
+	copies, err := draftCopies(ctx, c, d.MarshmailDraftID, known)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -241,7 +245,7 @@ func (s *session) knownUIDs(ctx context.Context, folderID, msgID int64) ([]uint3
 }
 
 // deleteDraftCopies removes the copies of a discarded draft from the Drafts
-// folder (plan 3.8 step 4): those carrying its X-Silo-Draft-Id and the UIDs
+// folder (plan 3.8 step 4): those carrying its X-Marshmail-Draft-Id and the UIDs
 // recorded when it was discarded.
 func (s *session) deleteDraftCopies(ctx context.Context, c *conn, folders map[int64]*opFolder, p mail.OpPayload) (func(tx pgx.Tx) error, int64, error) {
 	f, err := s.draftsFolder(ctx, c, folders, false)

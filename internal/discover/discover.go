@@ -4,7 +4,7 @@
 // guessed host names checked with a TLS handshake.
 //
 // Every outgoing connection goes through a netx.Dialer, so a domain the user
-// controls cannot point Silo at an internal address (anti-SSRF).
+// controls cannot point Marshmail at an internal address (anti-SSRF).
 package discover
 
 import (
@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/silopost/silo-server/internal/netx"
+	"github.com/marshmail/marshmail-server/internal/netx"
 )
 
 // TLS modes of a discovered server. Discovery never returns an unencrypted
@@ -229,8 +229,8 @@ func ProviderOf(host string) string {
 }
 
 // Default answers with the instance's default servers without contacting
-// anything (SILO_ALLOW_CUSTOM_SERVERS=false in mode imap: no other host could
-// be added anyway). loginFormat is SILO_DEFAULT_LOGIN_FORMAT.
+// anything (MARSHMAIL_ALLOW_CUSTOM_SERVERS=false in mode imap: no other host could
+// be added anyway). loginFormat is MARSHMAIL_DEFAULT_LOGIN_FORMAT.
 func Default(email string, imap, smtp Server, loginFormat string) (Result, error) {
 	local, domain, err := ParseEmail(email)
 	if err != nil {

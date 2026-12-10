@@ -17,7 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
 )
 
 // Job is a row of the jobs table.
@@ -30,7 +30,7 @@ type Job = sqlcgen.Job
 type Handler func(ctx context.Context, job Job) error
 
 // Channel is the NOTIFY channel fired by a trigger on jobs inserts.
-const Channel = "silo_jobs"
+const Channel = "marshmail_jobs"
 
 // Options configure a Worker. Zero values pick the defaults in brackets.
 type Options struct {
@@ -54,7 +54,7 @@ type Worker struct {
 	notify  func(payload string)
 }
 
-// OnNotify installs fn, called with the payload of every silo_jobs
+// OnNotify installs fn, called with the payload of every marshmail_jobs
 // notification (the account id of the inserted job, or "" for a general job).
 // The sync engine uses it to start the worker of an account that has none yet,
 // so that its account loop can claim the job. fn must not block.
@@ -248,7 +248,7 @@ func safeCall(ctx context.Context, fn Handler, job Job) (err error) {
 	return fn(ctx, job)
 }
 
-// listen holds a dedicated connection with LISTEN silo_jobs and wakes every
+// listen holds a dedicated connection with LISTEN marshmail_jobs and wakes every
 // idle loop on each notification. It reconnects after errors; polling covers
 // any gap.
 func (w *Worker) listen(ctx context.Context) {

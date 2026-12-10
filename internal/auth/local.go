@@ -11,11 +11,11 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
 )
 
-// MinPasswordLen is the shortest Silo password accepted (mode local).
+// MinPasswordLen is the shortest Marshmail password accepted (mode local).
 const MinPasswordLen = 10
 
 // Errors of mode local, TOTP and user management.
@@ -24,7 +24,7 @@ var (
 	// and sent no code: the client asks for one and signs in again.
 	ErrTOTPRequired = errors.New("auth: totp code required")
 	// ErrNotAvailable means the operation does not exist in the configured
-	// SILO_AUTH_MODE (e.g. a Silo password in mode imap).
+	// MARSHMAIL_AUTH_MODE (e.g. a Marshmail password in mode imap).
 	ErrNotAvailable = errors.New("auth: not available in this auth mode")
 	// ErrWeakPassword means a new password is shorter than MinPasswordLen.
 	ErrWeakPassword = errors.New("auth: password too short")
@@ -49,11 +49,11 @@ type Credentials struct {
 	TOTPCode string
 }
 
-// Local reports whether the instance runs SILO_AUTH_MODE=local.
+// Local reports whether the instance runs MARSHMAIL_AUTH_MODE=local.
 func (s *Service) Local() bool { return s.o.Config.AuthMode == config.AuthModeLocal }
 
-// SignIn signs a user in according to SILO_AUTH_MODE: with the mailbox
-// credentials (imap, see Login) or with the Silo password and, when enabled,
+// SignIn signs a user in according to MARSHMAIL_AUTH_MODE: with the mailbox
+// credentials (imap, see Login) or with the Marshmail password and, when enabled,
 // a TOTP code (local).
 func (s *Service) SignIn(ctx context.Context, cr Credentials, c Client) (*Login, error) {
 	if !s.Local() {
@@ -62,7 +62,7 @@ func (s *Service) SignIn(ctx context.Context, cr Credentials, c Client) (*Login,
 	return s.loginLocal(ctx, cr, c)
 }
 
-// loginLocal verifies the Silo password (argon2id) and the second factor. It
+// loginLocal verifies the Marshmail password (argon2id) and the second factor. It
 // never creates users or accounts. Unknown, password-less and disabled users
 // get ErrInvalidCredentials after the same work as a wrong password.
 func (s *Service) loginLocal(ctx context.Context, cr Credentials, c Client) (*Login, error) {
@@ -130,7 +130,7 @@ func (s *Service) padLogin(ctx context.Context, start time.Time) {
 	}
 }
 
-// ChangePassword sets a new Silo password after checking the current one
+// ChangePassword sets a new Marshmail password after checking the current one
 // (mode local) and signs the user out everywhere except keepSession.
 func (s *Service) ChangePassword(ctx context.Context, userID, keepSession int64, current, next string) error {
 	if !s.Local() {
@@ -149,7 +149,7 @@ func (s *Service) ChangePassword(ctx context.Context, userID, keepSession int64,
 	return s.setPassword(ctx, userID, next, keepSession)
 }
 
-// SetPassword replaces a user's Silo password (admin panel, CLI) and ends
+// SetPassword replaces a user's Marshmail password (admin panel, CLI) and ends
 // all their sessions except keepSession (0: all).
 func (s *Service) SetPassword(ctx context.Context, userID int64, password string, keepSession int64) error {
 	if len([]rune(password)) < MinPasswordLen {
@@ -193,7 +193,7 @@ type NewUser struct {
 	Email       string
 	DisplayName string
 	IsAdmin     bool
-	// Password is the Silo password (mode local, at least MinPasswordLen);
+	// Password is the Marshmail password (mode local, at least MinPasswordLen);
 	// empty stores none (mode imap: the user signs in with the mailbox).
 	Password string
 }

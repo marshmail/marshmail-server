@@ -10,8 +10,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/accounts"
-	"github.com/silopost/silo-server/internal/oauth"
+	"github.com/marshmail/marshmail-server/internal/accounts"
+	"github.com/marshmail/marshmail-server/internal/oauth"
 )
 
 // Error codes of the OAuth callback, sent to the web client in the redirect
@@ -23,15 +23,15 @@ const (
 )
 
 // oauthCookie binds a started authorization to the browser that started it:
-// without it, anyone could start one under their own Silo user and lure a
+// without it, anyone could start one under their own Marshmail user and lure a
 // victim into consenting, which would add the victim's mailbox to the
 // attacker's user (OAuth login CSRF, RFC 6749 10.12).
-const oauthCookie = "silo_oauth_state"
+const oauthCookie = "marshmail_oauth_state"
 
 // OAuthStart is the body of POST /oauth/{provider}/start.
 type OAuthStart struct {
 	AccountID string `json:"accountId,omitempty" example:"acc_1" doc:"An OAuth account of the user to authorize again (after auth_failed); its address must be the one signed in with. Omitted: add an account."`
-	ReturnTo  string `json:"returnTo,omitempty" maxLength:"1024" example:"/settings/accounts" doc:"Path of silo-web the browser returns to after the callback (default /); a relative path starting with a single /."`
+	ReturnTo  string `json:"returnTo,omitempty" maxLength:"1024" example:"/settings/accounts" doc:"Path of marshmail-web the browser returns to after the callback (default /); a relative path starting with a single /."`
 }
 
 type oauthStartInput struct {
@@ -53,7 +53,7 @@ type oauthCallbackInput struct {
 	State            string `query:"state"`
 	Error            string `query:"error" doc:"Set by the provider instead of code when the user declined or the request failed."`
 	ErrorDescription string `query:"error_description"`
-	Bound            string `cookie:"silo_oauth_state"`
+	Bound            string `cookie:"marshmail_oauth_state"`
 }
 
 type oauthCallbackOutput struct {
@@ -76,7 +76,7 @@ func (d *deps) registerOAuth(a huma.API, o Options) {
 		Summary: "Start adding (or re-authorizing) an account with OAuth2",
 		Description: "Returns the provider's authorization URL (authorization code flow with PKCE). The browser opens it; " +
 			"the provider sends it back to GET /oauth/{provider}/callback, which adds the account and redirects to " +
-			"SILO_PUBLIC_URL + returnTo. 404 when the provider is not configured on the instance, or for an accountId " +
+			"MARSHMAIL_PUBLIC_URL + returnTo. 404 when the provider is not configured on the instance, or for an accountId " +
 			"that is not an OAuth account of the user with this provider.",
 		Errors: []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
 	}), func(ctx context.Context, in *oauthStartInput) (*oauthStartOutput, error) {
@@ -106,7 +106,7 @@ func (d *deps) registerOAuth(a huma.API, o Options) {
 		}
 		authURL, state, err := svc.Start(ctx, in.Provider, req)
 		if errors.Is(err, oauth.ErrInvalidReturnTo) {
-			return nil, problem(http.StatusBadRequest, CodeValidation, "returnTo must be a path of Silo starting with a single /.")
+			return nil, problem(http.StatusBadRequest, CodeValidation, "returnTo must be a path of Marshmail starting with a single /.")
 		}
 		if err != nil {
 			return nil, errInternal(err)
@@ -121,10 +121,10 @@ func (d *deps) registerOAuth(a huma.API, o Options) {
 		Summary: "OAuth2 redirect URI (browser only)",
 		Description: "The provider redirects the browser here; no session is needed (the state identifies the user, " +
 			"the cookie set by start the browser). The code is exchanged, the account tested with XOAUTH2 and created " +
-			"(or its authorization renewed), then 303 to SILO_PUBLIC_URL + returnTo with `?oauth=ok&accountId=acc_X` or " +
+			"(or its authorization renewed), then 303 to MARSHMAIL_PUBLIC_URL + returnTo with `?oauth=ok&accountId=acc_X` or " +
 			"`?oauth=error&code=<code>`: oauth_denied, oauth_state_invalid, oauth_exchange_failed, oauth_no_email, " +
 			"oauth_account_mismatch, account_limit_reached, account_test_failed, internal_error. " +
-			"The admin registers SILO_PUBLIC_URL + /api/v1/oauth/{provider}/callback with the provider.",
+			"The admin registers MARSHMAIL_PUBLIC_URL + /api/v1/oauth/{provider}/callback with the provider.",
 		DefaultStatus: http.StatusSeeOther,
 		Errors:        []int{http.StatusNotFound},
 	}, func(ctx context.Context, in *oauthCallbackInput) (*oauthCallbackOutput, error) {

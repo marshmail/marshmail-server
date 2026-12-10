@@ -10,11 +10,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/filters"
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/ops"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/filters"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // runFilterJobs runs the pending filter jobs of kind with the env's filter
@@ -111,18 +111,18 @@ func TestFilters(t *testing.T) {
 	t.Run("validation", func(t *testing.T) {
 		// Another user's account and label.
 		var otherUser, otherAcc, otherLabel int64
-		if err := m.pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('other@silo.test') RETURNING id`).Scan(&otherUser); err != nil {
+		if err := m.pool.QueryRow(ctx, `INSERT INTO users (email) VALUES ('other@marshmail.test') RETURNING id`).Scan(&otherUser); err != nil {
 			t.Fatal(err)
 		}
 		if err := m.pool.QueryRow(ctx, `
 INSERT INTO accounts (user_id, email, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, username, secret_enc)
-VALUES ($1, 'other@silo.test', 'h', 1, 'none', 'h', 25, 'none', 'other', '\x00') RETURNING id`, otherUser).Scan(&otherAcc); err != nil {
+VALUES ($1, 'other@marshmail.test', 'h', 1, 'none', 'h', 25, 'none', 'other', '\x00') RETURNING id`, otherUser).Scan(&otherAcc); err != nil {
 			t.Fatal(err)
 		}
 		if err := m.pool.QueryRow(ctx, `INSERT INTO labels (user_id, account_id, name, type) VALUES ($1, $2, 'Obca', 'user') RETURNING id`, otherUser, otherAcc).Scan(&otherLabel); err != nil {
 			t.Fatal(err)
 		}
-		m.ingest(1, "From: a@silo.test\r\nSubject: Seed\r\nMessage-ID: <seed@silo.test>\r\n\r\n") // system labels
+		m.ingest(1, "From: a@marshmail.test\r\nSubject: Seed\r\nMessage-ID: <seed@marshmail.test>\r\n\r\n") // system labels
 		var inboxLabel int64
 		if err := m.pool.QueryRow(ctx, `SELECT id FROM labels WHERE account_id = $1 AND system_key = 'INBOX'`, m.accID).Scan(&inboxLabel); err != nil {
 			t.Fatal(err)
@@ -253,12 +253,12 @@ VALUES ($1, 'other@silo.test', 'h', 1, 'none', 'h', 25, 'none', 'other', '\x00')
 	})
 
 	t.Run("apply to existing mail", func(t *testing.T) {
-		n1, t1 := m.ingest(11, "From: News <newsletter@shop.pl>\r\nSubject: Promo 1\r\nMessage-ID: <n1@silo.test>\r\n\r\n")
-		n2, _ := m.ingest(12, "From: newsletter@shop.pl\r\nSubject: Promo 2\r\nMessage-ID: <n2@silo.test>\r\n\r\n")
-		o1, _ := m.ingest(13, "From: jan@firma.pl\r\nSubject: Hello\r\nMessage-ID: <o1@silo.test>\r\n\r\n")
+		n1, t1 := m.ingest(11, "From: News <newsletter@shop.pl>\r\nSubject: Promo 1\r\nMessage-ID: <n1@marshmail.test>\r\n\r\n")
+		n2, _ := m.ingest(12, "From: newsletter@shop.pl\r\nSubject: Promo 2\r\nMessage-ID: <n2@marshmail.test>\r\n\r\n")
+		o1, _ := m.ingest(13, "From: jan@firma.pl\r\nSubject: Hello\r\nMessage-ID: <o1@marshmail.test>\r\n\r\n")
 		_, f := create(map[string]any{"criteria": "from:newsletter", "actions": map[string]any{"archive": true, "markRead": true, "addLabelIds": []string{news}}})
 		var res api.FilterApplyResult
-		r := serve(m.web, m.as(req{method: "POST", path: "/filters/" + f.ID + "/apply", headers: map[string]string{"X-Silo-Client": "tab-f"}}))
+		r := serve(m.web, m.as(req{method: "POST", path: "/filters/" + f.ID + "/apply", headers: map[string]string{"X-Marshmail-Client": "tab-f"}}))
 		r.json(&res)
 		if r.Code != http.StatusAccepted || res.JobID == "" || res.MatchedEstimate == nil || *res.MatchedEstimate != 2 {
 			t.Fatalf("apply: %d %s", r.Code, r.Body)
@@ -299,15 +299,15 @@ VALUES ($1, 'other@silo.test', 'h', 1, 'none', 'h', 25, 'none', 'other', '\x00')
 		_, f := create(map[string]any{"criteria": "from:alerts@bank.pl", "actions": map[string]any{"archive": true, "star": true, "addLabelIds": []string{news}}})
 		// filters_since after the message: no filters (only apply).
 		exec(`UPDATE accounts SET filters_since = now() WHERE id = $1`, m.accID)
-		old, _ := m.ingest(21, "From: alerts@bank.pl\r\nSubject: Old\r\nMessage-ID: <a1@silo.test>\r\n\r\n")
+		old, _ := m.ingest(21, "From: alerts@bank.pl\r\nSubject: Old\r\nMessage-ID: <a1@marshmail.test>\r\n\r\n")
 		if n := m.count(`SELECT count(*) FROM jobs WHERE kind = 'filter_eval'`); n != 0 {
 			t.Fatalf("filter_eval for a message older than filters_since: %d", n)
 		}
 		exec(`UPDATE accounts SET filters_since = now() - interval '2 hours' WHERE id = $1`, m.accID)
-		nw, _ := m.ingest(22, "From: alerts@bank.pl\r\nSubject: New\r\nMessage-ID: <a2@silo.test>\r\n\r\n")
-		other, _ := m.ingest(23, "From: jan@firma.pl\r\nSubject: New 2\r\nMessage-ID: <a3@silo.test>\r\n\r\n")
+		nw, _ := m.ingest(22, "From: alerts@bank.pl\r\nSubject: New\r\nMessage-ID: <a2@marshmail.test>\r\n\r\n")
+		other, _ := m.ingest(23, "From: jan@firma.pl\r\nSubject: New 2\r\nMessage-ID: <a3@marshmail.test>\r\n\r\n")
 		// Ingesting the same message again (known location) is not new mail.
-		m.ingest(22, "From: alerts@bank.pl\r\nSubject: New\r\nMessage-ID: <a2@silo.test>\r\n\r\n")
+		m.ingest(22, "From: alerts@bank.pl\r\nSubject: New\r\nMessage-ID: <a2@marshmail.test>\r\n\r\n")
 		if n := m.runFilterJobs("filter_eval"); n != 2 {
 			t.Fatalf("filter_eval jobs = %d, want 2 (one per new batch)", n)
 		}
@@ -322,7 +322,7 @@ VALUES ($1, 'other@silo.test', 'h', 1, 'none', 'h', 25, 'none', 'other', '\x00')
 		}
 		// A disabled filter does not run.
 		serve(m.web, m.as(req{method: "PUT", path: "/filters/" + f.ID, body: map[string]any{"criteria": "from:alerts@bank.pl", "actions": map[string]any{"star": true}, "enabled": false}}))
-		m.ingest(24, "From: alerts@bank.pl\r\nSubject: New 3\r\nMessage-ID: <a4@silo.test>\r\n\r\n")
+		m.ingest(24, "From: alerts@bank.pl\r\nSubject: New 3\r\nMessage-ID: <a4@marshmail.test>\r\n\r\n")
 		if n := m.count(`SELECT count(*) FROM jobs WHERE kind = 'filter_eval'`); n != 0 {
 			t.Errorf("filter_eval with only disabled filters: %d", n)
 		}
@@ -331,15 +331,15 @@ VALUES ($1, 'other@silo.test', 'h', 1, 'none', 'h', 25, 'none', 'other', '\x00')
 
 	t.Run("archived new mail does not wake a snoozed thread", func(t *testing.T) {
 		_, f := create(map[string]any{"criteria": "subject:snoozy", "actions": map[string]any{"archive": true}})
-		_, th := m.ingest(31, "From: x@y.pl\r\nSubject: snoozy\r\nMessage-ID: <z1@silo.test>\r\n\r\n")
+		_, th := m.ingest(31, "From: x@y.pl\r\nSubject: snoozy\r\nMessage-ID: <z1@marshmail.test>\r\n\r\n")
 		exec(`INSERT INTO snoozes (user_id, account_id, thread_id, wake_at) SELECT user_id, id, $2, now() + interval '1 day' FROM accounts WHERE id = $1`, m.accID, th)
-		m.ingest(32, "From: x@y.pl\r\nSubject: Re: snoozy\r\nIn-Reply-To: <z1@silo.test>\r\nMessage-ID: <z2@silo.test>\r\n\r\n")
+		m.ingest(32, "From: x@y.pl\r\nSubject: Re: snoozy\r\nIn-Reply-To: <z1@marshmail.test>\r\nMessage-ID: <z2@marshmail.test>\r\n\r\n")
 		m.runFilterJobs("filter_eval")
 		if n := m.count(`SELECT count(*) FROM snoozes WHERE thread_id = $1 AND wake_at > now()`, th); n != 1 {
 			t.Error("a filtered-out reply woke the snoozed thread")
 		}
 		serve(m.web, m.as(req{method: "PUT", path: "/filters/" + f.ID, body: map[string]any{"criteria": "subject:snoozy", "actions": map[string]any{"star": true}}}))
-		m.ingest(33, "From: x@y.pl\r\nSubject: Re: snoozy\r\nIn-Reply-To: <z1@silo.test>\r\nMessage-ID: <z3@silo.test>\r\n\r\n")
+		m.ingest(33, "From: x@y.pl\r\nSubject: Re: snoozy\r\nIn-Reply-To: <z1@marshmail.test>\r\nMessage-ID: <z3@marshmail.test>\r\n\r\n")
 		m.runFilterJobs("filter_eval")
 		if n := m.count(`SELECT count(*) FROM snoozes WHERE thread_id = $1 AND wake_at <= now()`, th); n != 1 {
 			t.Error("a reply left in INBOX by the filters did not wake the thread")
@@ -383,7 +383,7 @@ func TestFilterBodyWait(t *testing.T) {
 
 	// Never delivered: evaluated on the headers once the wait is over.
 	start := time.Now()
-	slow, _ := m.ingest(1, "From: ala@firma.pl\r\nSubject: Plain\r\nMessage-ID: <b1@silo.test>\r\n\r\n")
+	slow, _ := m.ingest(1, "From: ala@firma.pl\r\nSubject: Plain\r\nMessage-ID: <b1@marshmail.test>\r\n\r\n")
 	m.runFilterJobs("filter_eval")
 	if d := time.Since(start); d < wait {
 		t.Errorf("evaluated after %s, before the body wait of %s", d, wait)
@@ -395,7 +395,7 @@ func TestFilterBodyWait(t *testing.T) {
 	// Delivered: the body word matches.
 	fb.deliver = true
 	start = time.Now()
-	fast, _ := m.ingest(2, "From: ala@firma.pl\r\nSubject: Plain 2\r\nMessage-ID: <b2@silo.test>\r\n\r\n")
+	fast, _ := m.ingest(2, "From: ala@firma.pl\r\nSubject: Plain 2\r\nMessage-ID: <b2@marshmail.test>\r\n\r\n")
 	m.runFilterJobs("filter_eval")
 	if d := time.Since(start); d >= wait {
 		t.Errorf("waited %s although the body came at once", d)
@@ -422,8 +422,8 @@ func TestFilterForward(t *testing.T) {
 	if r.Code != http.StatusCreated || f.Actions.ForwardTo == nil || *f.Actions.ForwardTo != "ksiegowa@biuro.pl" {
 		t.Fatalf("create: %d %s", r.Code, r.Body)
 	}
-	orig, _ := m.ingest(1, "From: sklep@x.pl\r\nSubject: Faktura 7\r\nMessage-ID: <fw1@silo.test>\r\n\r\n")
-	m.ingest(2, "From: "+self+"\r\nSubject: Faktura od mnie\r\nMessage-ID: <fw2@silo.test>\r\n\r\n")
+	orig, _ := m.ingest(1, "From: sklep@x.pl\r\nSubject: Faktura 7\r\nMessage-ID: <fw1@marshmail.test>\r\n\r\n")
+	m.ingest(2, "From: "+self+"\r\nSubject: Faktura od mnie\r\nMessage-ID: <fw2@marshmail.test>\r\n\r\n")
 	m.runFilterJobs("filter_eval")
 	if n := m.count(`SELECT count(*) FROM outbound o JOIN drafts d ON d.message_id = o.message_id
 		WHERE o.status = 'queued' AND o.send_at <= now() AND d.to_addrs @> '[{"email":"ksiegowa@biuro.pl"}]' AND d.in_reply_to_message_id = $1`, orig); n != 1 {

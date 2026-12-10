@@ -18,14 +18,14 @@ import (
 const (
 	// minio/minio is no longer published on Docker Hub (since late 2025);
 	// a community build of the same server is the default here.
-	// SILO_TEST_MINIO_IMAGE overrides it.
+	// MARSHMAIL_TEST_MINIO_IMAGE overrides it.
 	minioImage = "ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z"
-	minioUser  = "silominio"
-	minioPass  = "silominiopass"
+	minioUser  = "marshmailminio"
+	minioPass  = "marshmailminiopass"
 )
 
 // startMinIO launches a throwaway MinIO and returns its host:port. Skipped
-// with -short or without Docker, unless SILO_REQUIRE_DOCKER=true.
+// with -short or without Docker, unless MARSHMAIL_REQUIRE_DOCKER=true.
 func startMinIO(t *testing.T) string {
 	t.Helper()
 	if testing.Short() {
@@ -35,7 +35,7 @@ func startMinIO(t *testing.T) string {
 	defer cancel()
 	ctr, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
-			Image:        cmp.Or(os.Getenv("SILO_TEST_MINIO_IMAGE"), minioImage),
+			Image:        cmp.Or(os.Getenv("MARSHMAIL_TEST_MINIO_IMAGE"), minioImage),
 			Cmd:          []string{"server", "/data"},
 			Env:          map[string]string{"MINIO_ROOT_USER": minioUser, "MINIO_ROOT_PASSWORD": minioPass},
 			ExposedPorts: []string{"9000/tcp"},
@@ -47,7 +47,7 @@ func startMinIO(t *testing.T) string {
 		testcontainers.CleanupContainer(t, ctr)
 	}
 	if err != nil {
-		if os.Getenv("SILO_REQUIRE_DOCKER") == "true" {
+		if os.Getenv("MARSHMAIL_REQUIRE_DOCKER") == "true" {
 			t.Fatalf("start minio container: %v", err)
 		}
 		t.Skipf("docker unavailable: %v", err)
@@ -96,7 +96,7 @@ func TestS3Store(t *testing.T) {
 	newS3 := func(t *testing.T, prefix string) (*S3Store, func(t *testing.T) int) {
 		t.Helper()
 		bucketN++
-		bucket := fmt.Sprintf("silo-test-%d", bucketN)
+		bucket := fmt.Sprintf("marshmail-test-%d", bucketN)
 		if err := admin.MakeBucket(ctx, bucket, minio.MakeBucketOptions{}); err != nil {
 			t.Fatal(err)
 		}
@@ -108,7 +108,7 @@ func TestS3Store(t *testing.T) {
 		return s, objectCount(admin, bucket, "")
 	}
 
-	for _, prefix := range []string{"", "/silo/blobs/"} {
+	for _, prefix := range []string{"", "/marshmail/blobs/"} {
 		t.Run("prefix="+prefix, func(t *testing.T) {
 			t.Run("RoundTrip", func(t *testing.T) {
 				s, _ := newS3(t, prefix)
@@ -148,7 +148,7 @@ func TestS3Store(t *testing.T) {
 		}
 	})
 	t.Run("BadCredentials", func(t *testing.T) {
-		if _, err := NewS3Store(ctx, S3Options{Endpoint: endpoint, Bucket: "silo-test-1", AccessKey: "x", SecretKey: "yyyyyyyy", PathStyle: true}); err == nil {
+		if _, err := NewS3Store(ctx, S3Options{Endpoint: endpoint, Bucket: "marshmail-test-1", AccessKey: "x", SecretKey: "yyyyyyyy", PathStyle: true}); err == nil {
 			t.Fatal("bad credentials accepted")
 		}
 	})

@@ -8,7 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/drafts"
 )
 
 // Error codes of sending (plan 5.3).
@@ -49,7 +49,7 @@ type SendDraftBody struct {
 
 type sendDraftInput struct {
 	ID     string         `path:"id" example:"d_4k2"`
-	Client string         `header:"X-Silo-Client"`
+	Client string         `header:"X-Marshmail-Client"`
 	Body   *SendDraftBody `required:"false"`
 }
 
@@ -66,7 +66,7 @@ type sendDraftOutput struct {
 
 type outboundIDInput struct {
 	ID     string `path:"id" example:"ob_9"`
-	Client string `header:"X-Silo-Client"`
+	Client string `header:"X-Marshmail-Client"`
 }
 
 // ContactSuggestion is one autocomplete suggestion.
@@ -99,7 +99,7 @@ func (d *deps) registerSend(a huma.API) {
 			"Message-ID), \\Answered or $Forwarded on the original, the copy in Drafts removed. Delivery problems are " +
 			"retried (30 s, 2 min, 10 min, 30 min); a refusal fails the send at once and the message is a draft again " +
 			"(outbound.status event with error). 422 no_recipients / invalid_address, 413 message_too_large (over " +
-			"SILO_MAX_ATTACHMENT_BYTES; the SMTP server's SIZE is checked when sending), 409 send_in_progress.",
+			"MARSHMAIL_MAX_ATTACHMENT_BYTES; the SMTP server's SIZE is checked when sending), 409 send_in_progress.",
 		Errors: []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound,
 			http.StatusConflict, http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity},
 	}), func(ctx context.Context, in *sendDraftInput) (*sendDraftOutput, error) {

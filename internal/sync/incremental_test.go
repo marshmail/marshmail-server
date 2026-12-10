@@ -9,8 +9,8 @@ import (
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 
-	silosync "github.com/silopost/silo-server/internal/sync"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 // liveAccount is a mailbox with a few INBOX messages and the folder Faktury,
@@ -85,18 +85,18 @@ func testIncremental(t *testing.T, p imaptest.Profile) {
 		})
 		t.Logf("%s: APPEND -> message.new in %s", p, lat.Round(time.Millisecond))
 		waitFor(t, 2*time.Second-time.Since(start)+time.Second, "body downloaded", func() bool {
-			_, _, body, ok := a.msgByHdr("m9001@silo.test")
+			_, _, body, ok := a.msgByHdr("m9001@marshmail.test")
 			return ok && body == "full"
 		})
 	})
 
 	t.Run("flags", func(t *testing.T) {
 		selectInbox(t, other)
-		uid := uidOf(t, other, "<m2@silo.test>")
+		uid := uidOf(t, other, "<m2@marshmail.test>")
 		_, err := other.Store(imap.UIDSetNum(uid), &imap.StoreFlags{Op: imap.StoreFlagsAdd, Silent: true,
 			Flags: []imap.Flag{imap.FlagSeen, imap.FlagFlagged, "Projekt2"}}, nil).Collect()
 		must(t, err)
-		id, _, _, _ := a.msgByHdr("m2@silo.test")
+		id, _, _, _ := a.msgByHdr("m2@marshmail.test")
 		lat := waitFor(t, 5*time.Second, "flags applied", func() bool {
 			l := a.labelsOf(id)
 			return l["STARRED"] && l["Projekt2"] && a.int(`SELECT count(*) FROM messages WHERE id = $1 AND NOT is_unread`, id) == 1
@@ -112,7 +112,7 @@ func testIncremental(t *testing.T, p imaptest.Profile) {
 	})
 
 	t.Run("move by another client", func(t *testing.T) {
-		id, thread, _, ok := a.msgByHdr("m5@silo.test")
+		id, thread, _, ok := a.msgByHdr("m5@marshmail.test")
 		if !ok {
 			t.Fatal("m5 not synced")
 		}
@@ -123,7 +123,7 @@ INSERT INTO labels (user_id, account_id, name, type) VALUES ($1, $2, 'Projekt', 
 		must(t, err)
 
 		selectInbox(t, other)
-		uid := uidOf(t, other, "<m5@silo.test>")
+		uid := uidOf(t, other, "<m5@marshmail.test>")
 		start := time.Now()
 		_, err = other.Move(imap.UIDSetNum(uid), "Faktury").Wait()
 		must(t, err)
@@ -134,7 +134,7 @@ INSERT INTO labels (user_id, account_id, name, type) VALUES ($1, $2, 'Projekt', 
 		})
 		t.Logf("%s: MOVE INBOX -> Faktury visible in %s", p, time.Since(start).Round(time.Millisecond))
 		_ = lat
-		id2, thread2, _, _ := a.msgByHdr("m5@silo.test")
+		id2, thread2, _, _ := a.msgByHdr("m5@marshmail.test")
 		l := a.labelsOf(id)
 		if id2 != id || thread2 != thread || !l["Faktury"] || !l["Projekt"] || l["INBOX"] {
 			t.Errorf("after move: id %d->%d thread %d->%d labels %v", id, id2, thread, thread2, l)
@@ -145,9 +145,9 @@ INSERT INTO labels (user_id, account_id, name, type) VALUES ($1, $2, 'Projekt', 
 	})
 
 	t.Run("expunge and orphan gc", func(t *testing.T) {
-		id, _, _, _ := a.msgByHdr("m3@silo.test")
+		id, _, _, _ := a.msgByHdr("m3@marshmail.test")
 		selectInbox(t, other)
-		uid := uidOf(t, other, "<m3@silo.test>")
+		uid := uidOf(t, other, "<m3@marshmail.test>")
 		_, err := other.Store(imap.UIDSetNum(uid), &imap.StoreFlags{Op: imap.StoreFlagsAdd, Silent: true, Flags: []imap.Flag{imap.FlagDeleted}}, nil).Collect()
 		must(t, err)
 		must(t, other.Expunge().Close())
@@ -159,7 +159,7 @@ INSERT INTO labels (user_id, account_id, name, type) VALUES ($1, $2, 'Projekt', 
 			t.Errorf("orphan keeps INBOX: %v", l)
 		}
 		// Not yet: orphaned for less than 24 h.
-		res, err := silosync.OrphanGC(context.Background(), a.deps, a.id, time.Now())
+		res, err := marshmailsync.OrphanGC(context.Background(), a.deps, a.id, time.Now())
 		must(t, err)
 		if res.Messages != 0 {
 			t.Fatalf("purged %d fresh orphans", res.Messages)
@@ -169,14 +169,14 @@ INSERT INTO labels (user_id, account_id, name, type) VALUES ($1, $2, 'Projekt', 
 		must(t, err)
 		_, err = testPool.Exec(context.Background(), `UPDATE mailbox_folders SET last_sync_at = now() - interval '26 hours' WHERE account_id = $1 AND name = 'Junk'`, a.id)
 		must(t, err)
-		res, err = silosync.OrphanGC(context.Background(), a.deps, a.id, time.Now())
+		res, err = marshmailsync.OrphanGC(context.Background(), a.deps, a.id, time.Now())
 		must(t, err)
 		if res.Messages != 0 {
 			t.Fatalf("purged although Junk was not synced since the orphaning")
 		}
 		_, err = testPool.Exec(context.Background(), `UPDATE mailbox_folders SET last_sync_at = now() WHERE account_id = $1`, a.id)
 		must(t, err)
-		res, err = silosync.OrphanGC(context.Background(), a.deps, a.id, time.Now())
+		res, err = marshmailsync.OrphanGC(context.Background(), a.deps, a.id, time.Now())
 		must(t, err)
 		if res.Messages != 1 || a.int(`SELECT count(*) FROM messages WHERE id = $1`, id) != 0 {
 			t.Fatalf("orphan gc: %+v", res)
@@ -196,7 +196,7 @@ func TestUIDValidityChange(t *testing.T) {
 	r := a.start()
 	a.waitInitialDone(time.Minute)
 
-	id, thread, _, _ := a.msgByHdr("m7@silo.test")
+	id, thread, _, _ := a.msgByHdr("m7@marshmail.test")
 	var labelID int64
 	must(t, testPool.QueryRow(context.Background(), `INSERT INTO labels (user_id, account_id, name, type) VALUES ($1, $2, 'Projekt', 'user') RETURNING id`, a.userID, a.id).Scan(&labelID))
 	_, err := testPool.Exec(context.Background(), `INSERT INTO message_labels (message_id, label_id, user_id) VALUES ($1, $2, $3)`, id, labelID, a.userID)
@@ -229,7 +229,7 @@ WHERE f.account_id = $1 AND f.name = 'Projekty' AND f.uidvalidity <> $2 AND c.ph
 			a.int(`SELECT count(*) FROM message_locations WHERE account_id = $1 AND stale`, a.id) == 0
 	})
 	after := a.counts()
-	id2, thread2, _, _ := a.msgByHdr("m7@silo.test")
+	id2, thread2, _, _ := a.msgByHdr("m7@marshmail.test")
 	if after.Messages != before.Messages || after.Locations != before.Locations || after.UserLabels != before.UserLabels {
 		t.Errorf("counts before %+v after %+v", before, after)
 	}
@@ -253,7 +253,7 @@ func TestFolderRenameAndDelete(t *testing.T) {
 	a.waitInitialDone(time.Minute)
 	oldID := a.folderID("Stare")
 	tmp := a.folderID("Tmp")
-	id, _, _, _ := a.msgByHdr("m3@silo.test")
+	id, _, _, _ := a.msgByHdr("m3@marshmail.test")
 
 	c := mb.client()
 	must(t, c.Rename("Stare", "Nowe", nil).Wait())

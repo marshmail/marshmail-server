@@ -9,13 +9,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // Snooze (plan 3.10): the messages of a thread that are in INBOX move to the
-// Snoozed folder (role snoozed, created by Silo on the first snooze) after
-// the undo window, with $SiloSnoozed when the server keeps keywords, so that
+// Snoozed folder (role snoozed, created by Marshmail on the first snooze) after
+// the undo window, with $MarshmailSnoozed when the server keeps keywords, so that
 // other clients do not show them in their inbox either. snoozes/snooze_items
 // remember the wake time and the messages; snooze_wake (every 30 s, and at
 // once when ingest sees a new message in the thread) moves them back to INBOX
@@ -46,7 +46,7 @@ var (
 // 3.10): snoozes is upserted (snoozing a snoozed thread again changes its
 // wake time), every message of the thread in INBOX gets a snooze_item with
 // its folder and a move to the Snoozed folder after the undo window
-// (+$SiloSnoozed when keywords are kept), so that INBOX turns SNOOZED at once
+// (+$MarshmailSnoozed when keywords are kept), so that INBOX turns SNOOZED at once
 // through the pending operation. Only a thread with mail in INBOX can be
 // snoozed (as in Gmail: snooze is an inbox action), else ErrNotInInbox; an
 // already snoozed thread only gets the new time. The result is undoable like
@@ -156,7 +156,7 @@ func (s *Service) Unsnooze(ctx context.Context, userID, threadID int64, origin s
 // snoozes row is locked (FOR UPDATE SKIP LOCKED, so that several instances
 // never wake a thread twice; with due only when its time has come) and
 // deleted, its messages move back to INBOX at once (no undo window) without
-// $SiloSnoozed, the newest of them unread (-\Seen), and threads.sort_at =
+// $MarshmailSnoozed, the newest of them unread (-\Seen), and threads.sort_at =
 // now() puts the thread on top of the inbox; thread.updated follows from the
 // refresh.
 func (s *Service) wake(ctx context.Context, userID, threadID int64, due bool, origin string) (*Result, error) {
@@ -211,7 +211,7 @@ WHERE si.snooze_id = $1 ORDER BY m.internal_date DESC, m.id DESC`, snoozeID)
 			}
 			var remove []string
 			if b.keywords {
-				remove = append(remove, mail.FlagSnoozed)
+				remove = append(remove, mail.FlagSnoozed, mail.FlagSnoozedLegacy)
 			}
 			if newest {
 				remove = append(remove, `\Seen`)

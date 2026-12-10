@@ -17,9 +17,9 @@ import (
 	"github.com/emersion/go-smtp"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/ops"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // Keywords set on the original of a sent reply or forward (plan 3.9 step 5).
@@ -78,13 +78,13 @@ type delivery struct {
 }
 
 // dial opens the submission connection (plan 3.9 step 4): implicit TLS
-// (465), or STARTTLS, which is required unless SILO_ALLOW_INSECURE_TRANSPORT;
+// (465), or STARTTLS, which is required unless MARSHMAIL_ALLOW_INSECURE_TRANSPORT;
 // smtp_tls none only with that setting. The TLS configuration is the one of
 // the account check (accounts.probeSMTP): the account's host as ServerName,
-// certificates verified unless SILO_ALLOW_INSECURE_TRANSPORT.
+// certificates verified unless MARSHMAIL_ALLOW_INSECURE_TRANSPORT.
 func dial(ctx context.Context, a *smtpAccount) (*smtp.Client, error) {
 	addr := net.JoinHostPort(a.host, strconv.Itoa(a.port))
-	tlsCfg := &tls.Config{ServerName: a.host, InsecureSkipVerify: a.insecureTransp} //nolint:gosec // opt-in via SILO_ALLOW_INSECURE_TRANSPORT
+	tlsCfg := &tls.Config{ServerName: a.host, InsecureSkipVerify: a.insecureTransp} //nolint:gosec // opt-in via MARSHMAIL_ALLOW_INSECURE_TRANSPORT
 	open := func() (net.Conn, error) {
 		dialCtx := a.dialCtx
 		if dialCtx == nil {

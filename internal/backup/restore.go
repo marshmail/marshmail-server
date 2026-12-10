@@ -14,10 +14,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/ops"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // JobRestore is the general job that applies the staged metadata of one
@@ -36,7 +36,7 @@ const (
 	DefaultGiveUp     = 24 * time.Hour
 )
 
-// origin marks the events written by the restore (X-Silo-Client).
+// origin marks the events written by the restore (X-Marshmail-Client).
 const restoreOrigin = "restore"
 
 type labelPayload struct {

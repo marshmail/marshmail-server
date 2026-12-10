@@ -1,5 +1,5 @@
 // Command upgradecheck drives scripts/upgrade-test.sh: it talks to a running
-// silo-server over the public REST API only (so the same build works against
+// marshmail-server over the public REST API only (so the same build works against
 // the previous release and the new one) and to the Dovecot of the test.
 //
 //	upgradecheck seed   -base URL -imap HOST:PORT -state FILE
@@ -35,9 +35,9 @@ import (
 )
 
 const (
-	user     = "silo"
-	password = "silopass"
-	domain   = "silo.test"
+	user     = "marshmail"
+	password = "marshmailpass"
+	domain   = "marshmail.test"
 	messages = 4 // one thread each; one is snoozed when the release has snooze
 )
 
@@ -266,7 +266,7 @@ func appendMessages(ctx context.Context, addr string) error {
 	when := time.Date(2026, 1, 2, 10, 0, 0, 0, time.UTC)
 	for i := 1; i <= messages; i++ {
 		msg := fmt.Sprintf("From: Jan Kowalski <jan@firma.pl>\r\nTo: %s@%s\r\nSubject: Upgrade message %d\r\n"+
-			"Message-ID: <upgrade-%d@silo.test>\r\nDate: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n"+
+			"Message-ID: <upgrade-%d@marshmail.test>\r\nDate: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n"+
 			"Body of message %d.\r\n", user, domain, i, i, when.Add(time.Duration(i)*time.Hour).Format(time.RFC1123Z), i)
 		cmd := cl.Append("INBOX", int64(len(msg)), nil)
 		if _, err := io.WriteString(cmd, msg); err != nil {
@@ -310,6 +310,9 @@ func (c *client) do(ctx context.Context, method, path string, body, out any) err
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if c.csrf != "" && method != http.MethodGet {
+		req.Header.Set("X-Marshmail-CSRF", c.csrf)
+		// seed runs against the previous release, which may be a Silopost one
+		// reading the header under the former name.
 		req.Header.Set("X-Silo-CSRF", c.csrf)
 	}
 	res, err := c.http.Do(req)

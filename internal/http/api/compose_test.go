@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/http/api"
 )
 
 // upload posts one file as multipart/form-data.
@@ -35,9 +35,9 @@ func upload(h http.Handler, l login, filename string, data []byte) resp {
 func TestDraftsAndUploads(t *testing.T) {
 	m := newMailEnv(t)
 	ctx := context.Background()
-	origID, origThread := m.ingest(1, "From: Jan Kowalski <jan@firma.pl>\r\nTo: silo@silo.test, ewa@firma.pl\r\nCc: anna@firma.pl\r\n"+
+	origID, origThread := m.ingest(1, "From: Jan Kowalski <jan@firma.pl>\r\nTo: marshmail@marshmail.test, ewa@firma.pl\r\nCc: anna@firma.pl\r\n"+
 		"Subject: Oferta\r\nMessage-ID: <orig@firma.pl>\r\nReferences: <older@firma.pl>\r\n\r\n")
-	other := newUserSession(t, m.env, "other-drafts@silo.test")
+	other := newUserSession(t, m.env, "other-drafts@marshmail.test")
 	asOther := func(c req) req { c.cookie, c.csrf = other.cookie, other.csrf; return c }
 
 	// ---- uploads
@@ -78,7 +78,7 @@ func TestDraftsAndUploads(t *testing.T) {
 
 	// ---- reply all: prefilled, same thread, DRAFT label
 	var dr api.Draft
-	r = serve(m.web, m.as(req{method: "POST", path: "/drafts", headers: map[string]string{"X-Silo-Client": "tab-d"},
+	r = serve(m.web, m.as(req{method: "POST", path: "/drafts", headers: map[string]string{"X-Marshmail-Client": "tab-d"},
 		body: map[string]any{"replyToMessageId": id36("m_", origID), "mode": "replyAll"}}))
 	r.json(&dr)
 	emails := func(l []api.Address) []string {
@@ -132,7 +132,7 @@ func TestDraftsAndUploads(t *testing.T) {
 
 	// ---- save
 	put := func(h func(req) req, id string, body map[string]any) resp {
-		return serve(m.web, h(req{method: "PUT", path: "/drafts/" + id, body: body, headers: map[string]string{"X-Silo-Client": "tab-d"}}))
+		return serve(m.web, h(req{method: "PUT", path: "/drafts/" + id, body: body, headers: map[string]string{"X-Marshmail-Client": "tab-d"}}))
 	}
 	body := map[string]any{
 		"version": 1, "to": []map[string]string{{"name": "Jan", "email": "Jan@Firma.pl"}}, "bcc": []map[string]string{{"email": "boss@firma.pl"}},

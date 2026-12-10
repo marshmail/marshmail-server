@@ -7,7 +7,7 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 
-	silomail "github.com/silopost/silo-server/internal/mail"
+	marshmail "github.com/marshmail/marshmail-server/internal/mail"
 )
 
 func TestNormalizeSubject(t *testing.T) {
@@ -32,7 +32,7 @@ func TestNormalizeSubject(t *testing.T) {
 		{"", false, "", false},
 	}
 	for _, c := range cases {
-		got, pre := silomail.NormalizeSubject(c.in, c.list)
+		got, pre := marshmail.NormalizeSubject(c.in, c.list)
 		want := c.want
 		if c.in == "Zażółć́" {
 			continue
@@ -42,17 +42,17 @@ func TestNormalizeSubject(t *testing.T) {
 		}
 	}
 	// NFC: decomposed and composed forms are the same key.
-	a, _ := silomail.NormalizeSubject("Zażółć", false)
-	b, _ := silomail.NormalizeSubject("Zażółć", false)
+	a, _ := marshmail.NormalizeSubject("Zażółć", false)
+	b, _ := marshmail.NormalizeSubject("Zażółć", false)
 	if a != b {
 		t.Errorf("NFC differs: %q vs %q", a, b)
 	}
 	for _, g := range []string{"", "test", "hi", "(no subject)", "(brak tematu)"} {
-		if !silomail.IsGenericSubject(g) {
+		if !marshmail.IsGenericSubject(g) {
 			t.Errorf("%q should be generic", g)
 		}
 	}
-	if silomail.IsGenericSubject("plan sprintu") {
+	if marshmail.IsGenericSubject("plan sprintu") {
 		t.Error("plan sprintu is not generic")
 	}
 }
@@ -71,24 +71,24 @@ func TestKeywordSlug(t *testing.T) {
 		"ß Æ ø":           "ss_AE_o",
 	}
 	for in, want := range cases {
-		if got := silomail.KeywordSlug(in); got != want {
+		if got := marshmail.KeywordSlug(in); got != want {
 			t.Errorf("KeywordSlug(%q) = %q, want %q", in, got, want)
 		}
 	}
 	taken := map[string]bool{"Praca": true, "Praca_2": true}
-	if got := silomail.UniqueKeyword("", "Praca", func(k string) bool { return taken[k] }); got != "Praca_3" {
+	if got := marshmail.UniqueKeyword("", "Praca", func(k string) bool { return taken[k] }); got != "Praca_3" {
 		t.Errorf("UniqueKeyword = %q", got)
 	}
-	if got := silomail.UniqueKeyword("$Silo.", "Praca", func(k string) bool { return taken[k] }); got != "$Silo.Praca" {
+	if got := marshmail.UniqueKeyword("$Marshmail.", "Praca", func(k string) bool { return taken[k] }); got != "$Marshmail.Praca" {
 		t.Errorf("UniqueKeyword with prefix = %q", got)
 	}
-	for _, kw := range []string{`\Seen`, "$Junk", "$NotJunk", "NonJunk", "$Forwarded", "$MDNSent", "$Important", "$SiloSnoozed", "$junk", ""} {
-		if silomail.IsLabelKeyword(kw) {
+	for _, kw := range []string{`\Seen`, "$Junk", "$NotJunk", "NonJunk", "$Forwarded", "$MDNSent", "$Important", "$MarshmailSnoozed", "$SiloSnoozed", "$junk", ""} {
+		if marshmail.IsLabelKeyword(kw) {
 			t.Errorf("%q must not become a label", kw)
 		}
 	}
 	for _, kw := range []string{"$label1", "Praca", "$Label5", "Klient_ACME"} {
-		if !silomail.IsLabelKeyword(kw) {
+		if !marshmail.IsLabelKeyword(kw) {
 			t.Errorf("%q should become a label", kw)
 		}
 	}
@@ -105,7 +105,7 @@ func TestParseHeader(t *testing.T) {
 		"References: <r1@example.com>\r\n\t<r2@example.com> junk <r1@example.com> <Id1@Example.com>\r\n" +
 		"List-Id: Lista <list.example.com>\r\n" +
 		"List-Unsubscribe: <mailto:unsub@example.com>\r\n\r\n"
-	p := silomail.ParseHeader([]byte(raw), 1234)
+	p := marshmail.ParseHeader([]byte(raw), 1234)
 	if p.From.Email != "anna@example.com" || p.From.Name != "Zażółć" {
 		t.Errorf("from = %+v", p.From)
 	}
@@ -139,7 +139,7 @@ func TestParseHeader(t *testing.T) {
 
 	// Missing Message-ID: synthetic, deterministic, size-dependent.
 	h := []byte("From: a@example.com\r\nSubject: x\r\n\r\n")
-	a, b, c := silomail.ParseHeader(h, 10), silomail.ParseHeader(h, 10), silomail.ParseHeader(h, 11)
+	a, b, c := marshmail.ParseHeader(h, 10), marshmail.ParseHeader(h, 10), marshmail.ParseHeader(h, 11)
 	if !a.SyntheticID || !strings.HasSuffix(a.MessageID, "@silo.invalid") || a.MessageID != b.MessageID || a.MessageID == c.MessageID {
 		t.Errorf("synthetic ids: %q %q %q", a.MessageID, b.MessageID, c.MessageID)
 	}
@@ -155,7 +155,7 @@ func TestAttachmentsFromStructure(t *testing.T) {
 		&imap.BodyStructureSinglePart{Type: "application", Subtype: "pdf", Size: 99, Params: map[string]string{"name": "a.pdf"}},
 		&imap.BodyStructureSinglePart{Type: "text", Subtype: "calendar", Size: 7},
 	}}
-	got := silomail.AttachmentsFromStructure(bs)
+	got := marshmail.AttachmentsFromStructure(bs)
 	if len(got) != 3 {
 		t.Fatalf("attachments = %+v", got)
 	}
@@ -169,21 +169,21 @@ func TestAttachmentsFromStructure(t *testing.T) {
 		t.Errorf("calendar = %+v", got[2])
 	}
 	// A single-part message.
-	if got := silomail.AttachmentsFromStructure(&imap.BodyStructureSinglePart{Type: "image", Subtype: "jpeg", Size: 3}); len(got) != 1 || got[0].PartPath != "1" {
+	if got := marshmail.AttachmentsFromStructure(&imap.BodyStructureSinglePart{Type: "image", Subtype: "jpeg", Size: 3}); len(got) != 1 || got[0].PartPath != "1" {
 		t.Errorf("single part = %+v", got)
 	}
-	if silomail.AttachmentsFromStructure(nil) != nil {
+	if marshmail.AttachmentsFromStructure(nil) != nil {
 		t.Error("nil structure")
 	}
 }
 
 func TestMakeSnippet(t *testing.T) {
 	body := "Cześć,\n\nOn Mon, 2 Nov 2026 at 10:00, Anna <a@x.com> wrote:\n> stary tekst\n> drugi\n\nOdpowiedź tutaj.\n\n-- \nPodpis\nStopka"
-	if got := silomail.MakeSnippet(body); got != "Cześć, Odpowiedź tutaj." {
+	if got := marshmail.MakeSnippet(body); got != "Cześć, Odpowiedź tutaj." {
 		t.Errorf("snippet = %q", got)
 	}
 	long := strings.Repeat("ąę ", 300)
-	if n := len([]rune(silomail.MakeSnippet(long))); n > 200 {
+	if n := len([]rune(marshmail.MakeSnippet(long))); n > 200 {
 		t.Errorf("snippet length %d", n)
 	}
 }

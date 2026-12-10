@@ -16,12 +16,12 @@ func TestOAuthConfig(t *testing.T) {
 		t.Fatalf("defaults: providers %v tenant %q", got, c.OAuth.MicrosoftTenant)
 	}
 
-	t.Setenv("SILO_OAUTH_GOOGLE_CLIENT_ID", "gid")
-	t.Setenv("SILO_OAUTH_GOOGLE_CLIENT_SECRET", "gsecret")
-	t.Setenv("SILO_OAUTH_GOOGLE_TOKEN_URL", "http://127.0.0.1:1/token")
-	t.Setenv("SILO_OAUTH_MICROSOFT_CLIENT_ID", "mid")
-	t.Setenv("SILO_OAUTH_MICROSOFT_CLIENT_SECRET", "msecret")
-	t.Setenv("SILO_OAUTH_MICROSOFT_TENANT", "organizations")
+	t.Setenv("MARSHMAIL_OAUTH_GOOGLE_CLIENT_ID", "gid")
+	t.Setenv("MARSHMAIL_OAUTH_GOOGLE_CLIENT_SECRET", "gsecret")
+	t.Setenv("MARSHMAIL_OAUTH_GOOGLE_TOKEN_URL", "http://127.0.0.1:1/token")
+	t.Setenv("MARSHMAIL_OAUTH_MICROSOFT_CLIENT_ID", "mid")
+	t.Setenv("MARSHMAIL_OAUTH_MICROSOFT_CLIENT_SECRET", "msecret")
+	t.Setenv("MARSHMAIL_OAUTH_MICROSOFT_TENANT", "organizations")
 	if c, err = Load(); err != nil {
 		t.Fatal(err)
 	}
@@ -33,11 +33,11 @@ func TestOAuthConfig(t *testing.T) {
 		t.Fatalf("configured: %+v", c.OAuth)
 	}
 
-	t.Setenv("SILO_OAUTH_MICROSOFT_CLIENT_SECRET", "")
+	t.Setenv("MARSHMAIL_OAUTH_MICROSOFT_CLIENT_SECRET", "")
 	if c, err = Load(); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.ValidateServe(); err == nil || !strings.Contains(err.Error(), "SILO_OAUTH_MICROSOFT_CLIENT_ID and SILO_OAUTH_MICROSOFT_CLIENT_SECRET") {
+	if err := c.ValidateServe(); err == nil || !strings.Contains(err.Error(), "MARSHMAIL_OAUTH_MICROSOFT_CLIENT_ID and MARSHMAIL_OAUTH_MICROSOFT_CLIENT_SECRET") {
 		t.Fatalf("half-configured provider: %v", err)
 	}
 	if got := c.OAuth.Providers(); !slices.Equal(got, []string{OAuthGoogle}) {

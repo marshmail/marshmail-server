@@ -26,10 +26,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/blob"
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/ops"
-	"github.com/silopost/silo-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/secrets"
 )
 
 // Errors of the package.
@@ -77,7 +77,7 @@ const UploadMaxAge = 24 * time.Hour
 type Options struct {
 	Pool  *pgxpool.Pool
 	Blobs blob.BlobStore
-	// MaxUploadBytes is SILO_MAX_ATTACHMENT_BYTES, the limit of one upload.
+	// MaxUploadBytes is MARSHMAIL_MAX_ATTACHMENT_BYTES, the limit of one upload.
 	MaxUploadBytes int64
 	// SyncDelay is the throttling of the Drafts copy [DefaultSyncDelay].
 	SyncDelay time.Duration
@@ -87,7 +87,7 @@ type Options struct {
 	OpenRaw func(ctx context.Context, userID, messageID int64) (io.ReadCloser, error)
 	// Keys decrypt the SMTP password of an account (the send job).
 	Keys *secrets.Keyring
-	// InsecureTransport is SILO_ALLOW_INSECURE_TRANSPORT: SMTP without TLS
+	// InsecureTransport is MARSHMAIL_ALLOW_INSECURE_TRANSPORT: SMTP without TLS
 	// (smtp_tls none, or a server without STARTTLS) and unverified certificates.
 	InsecureTransport bool
 	// SendRetry are the delays after transient SMTP failures; one more failure
@@ -160,7 +160,7 @@ type Draft struct {
 	// SyncedVersion is the version saved in the server's Drafts folder (0: none).
 	SyncedVersion int32
 	// ServerChanged: the copy in the server's Drafts folder was changed or
-	// removed by another program since Silo saved it (plan 3.8 step 3).
+	// removed by another program since Marshmail saved it (plan 3.8 step 3).
 	ServerChanged bool
 	// LastSend is the last send of the draft when it failed (nil otherwise).
 	LastSend *LastSend
@@ -259,7 +259,7 @@ func (s *Service) Upload(ctx context.Context, userID int64, filename, contentTyp
 	u := &Upload{Filename: cleanFilename(filename), ContentType: ct, Size: size, Inline: inline}
 	var cid *string
 	if inline {
-		u.CID = randomToken() + "@silo"
+		u.CID = randomToken() + "@marshmail"
 		cid = &u.CID
 	}
 	err = s.inTx(ctx, func(tx pgx.Tx) error {
@@ -311,7 +311,7 @@ type original struct {
 	refs                []string
 	bodyState, snippet  string
 	hasHTML             bool
-	// draftHTML is the body of a local draft (or a message sent from Silo
+	// draftHTML is the body of a local draft (or a message sent from Marshmail
 	// whose drafts row remains), quoted as is.
 	draftHTML *string
 }
@@ -452,8 +452,8 @@ func (s *Service) Create(ctx context.Context, p CreateParams) (*Draft, error) {
 	if err != nil {
 		return nil, err
 	}
-	nd := mail.NewDraft{AccountID: p.AccountID, UserID: p.UserID, SiloDraftID: "d_" + randomToken()}
-	domain := "silo.invalid"
+	nd := mail.NewDraft{AccountID: p.AccountID, UserID: p.UserID, MarshmailDraftID: "d_" + randomToken()}
+	domain := "marshmail.invalid"
 	if i := strings.LastIndexByte(self, '@'); i >= 0 && i < len(self)-1 {
 		domain = self[i+1:]
 	}
@@ -496,9 +496,9 @@ func (s *Service) Create(ctx context.Context, p CreateParams) (*Draft, error) {
 		}
 		if _, err := tx.Exec(ctx, `
 INSERT INTO drafts (message_id, user_id, account_id, to_addrs, cc_addrs, bcc_addrs, subject, body_html,
-  in_reply_to_message_id, silo_draft_id, attachment_ids)
+  in_reply_to_message_id, marshmail_draft_id, attachment_ids)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`, msgID, p.UserID, p.AccountID, addrJSON(nd.To), addrJSON(nd.Cc),
-			addrJSON(nd.Bcc), nd.Subject, nd.BodyHTML, inReplyTo, nd.SiloDraftID, attIDs); err != nil {
+			addrJSON(nd.Bcc), nd.Subject, nd.BodyHTML, inReplyTo, nd.MarshmailDraftID, attIDs); err != nil {
 			return fmt.Errorf("drafts: insert: %w", err)
 		}
 		_, err = mail.RefreshMessages(ctx, tx, p.AccountID, []int64{msgID}, p.Origin)
@@ -624,7 +624,7 @@ WHERE m.id = $1 AND m.user_id = $2 AND m.orphaned_at IS NULL AND EXISTS (
 		}
 		tag, err := tx.Exec(ctx, `
 INSERT INTO drafts (message_id, user_id, account_id, to_addrs, cc_addrs, bcc_addrs, subject, body_html,
-  attachment_ids, version, server_synced_version, silo_draft_id)
+  attachment_ids, version, server_synced_version, marshmail_draft_id)
 SELECT $1, $2, $3, $4, $5, $6, $7, $8,
        COALESCE((SELECT array_agg(a.id ORDER BY a.id) FROM attachments a WHERE a.message_id = $1 AND a.blob_sha256 IS NOT NULL), '{}'),
        1, 1, $9
@@ -763,7 +763,7 @@ WHERE message_id = $1 RETURNING version`, p.ID, addrJSON(p.To), addrJSON(p.Cc), 
 		if _, err := mail.RefreshMessages(ctx, tx, accountID, []int64{p.ID}, p.Origin); err != nil {
 			return err
 		}
-		ev := map[string]any{"draftId": p.ID, "accountId": accountID, "version": version, "source": "silo"}
+		ev := map[string]any{"draftId": p.ID, "accountId": accountID, "version": version, "source": "marshmail"}
 		if p.Origin != "" {
 			ev["origin"] = p.Origin
 		}
@@ -856,7 +856,7 @@ WHERE m.id = $1 AND m.user_id = $2 AND NOT EXISTS (
 func removeServerCopy(ctx context.Context, tx pgx.Tx, accountID, id int64) (int64, error) {
 	var draftID string
 	var synced int32
-	err := tx.QueryRow(ctx, `SELECT silo_draft_id, server_synced_version FROM drafts WHERE message_id = $1`, id).Scan(&draftID, &synced)
+	err := tx.QueryRow(ctx, `SELECT marshmail_draft_id, server_synced_version FROM drafts WHERE message_id = $1`, id).Scan(&draftID, &synced)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return 0, err
 	}

@@ -45,7 +45,7 @@ type OpPayload struct {
 	Name string `json:"name,omitempty"`
 	// delete_folder: mailbox_folders.id; delete_draft: the Drafts folder of UIDs.
 	FolderID int64 `json:"folderId,omitempty"`
-	// delete_draft: X-Silo-Draft-Id of the draft and UIDs of its copies.
+	// delete_draft: X-Marshmail-Draft-Id of the draft and UIDs of its copies.
 	DraftID string   `json:"draftId,omitempty"`
 	UIDs    []uint32 `json:"uids,omitempty"`
 }

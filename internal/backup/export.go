@@ -16,9 +16,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/blob"
-	"github.com/silopost/silo-server/internal/secrets"
-	"github.com/silopost/silo-server/internal/version"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/version"
 )
 
 // ExportOptions configure Export.
@@ -52,7 +52,7 @@ func (s *Stats) warn(format string, args ...any) {
 // the blob store, one at a time.
 func Export(ctx context.Context, pool *pgxpool.Pool, w io.Writer, o ExportOptions) (*Stats, error) {
 	if o.Keys == nil {
-		return nil, errors.New("backup: export needs the secret key (SILO_SECRET_KEY)")
+		return nil, errors.New("backup: export needs the secret key (MARSHMAIL_SECRET_KEY)")
 	}
 	tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
@@ -184,9 +184,9 @@ FROM users WHERE $1 = '' OR email = $1::citext ORDER BY id`, e.o.User)
 			plain, err := e.o.Keys.Decrypt(totp, []byte(strconv.FormatInt(id, 10)))
 			if err != nil {
 				rows.Close()
-				return fmt.Errorf("decrypt TOTP secret of %s (wrong SILO_SECRET_KEY?): %w", u.Email, err)
+				return fmt.Errorf("decrypt TOTP secret of %s (wrong MARSHMAIL_SECRET_KEY?): %w", u.Email, err)
 			}
-			if u.TOTPSecretEnc, err = e.o.Keys.Encrypt(plain, TOTPAAD(u.Email)); err != nil {
+			if u.TOTPSecretEnc, err = e.o.Keys.Encrypt(plain, TOTPAAD(Format, u.Email)); err != nil {
 				rows.Close()
 				return err
 			}
@@ -263,9 +263,9 @@ FROM accounts WHERE id = ANY($1) ORDER BY id`, e.accountIDs)
 		a.AccountRef = e.accounts[id]
 		plain, err := e.o.Keys.Decrypt(secret, []byte(strconv.FormatInt(id, 10)))
 		if err != nil {
-			return fmt.Errorf("decrypt secret of account %s/%s (wrong SILO_SECRET_KEY?): %w", a.IMAPHost, a.Username, err)
+			return fmt.Errorf("decrypt secret of account %s/%s (wrong MARSHMAIL_SECRET_KEY?): %w", a.IMAPHost, a.Username, err)
 		}
-		if a.SecretEnc, err = e.o.Keys.Encrypt(plain, AccountAAD(a.AccountRef)); err != nil {
+		if a.SecretEnc, err = e.o.Keys.Encrypt(plain, AccountAAD(Format, a.AccountRef)); err != nil {
 			return err
 		}
 		if err := e.item(a); err != nil {
@@ -493,7 +493,7 @@ func hexPtr(b []byte) *string {
 // blobs they reference (sha256 hex -> size).
 func (e *exporter) loadDrafts() ([]Draft, map[string]int64, error) {
 	rows, err := e.tx.Query(e.ctx, `
-SELECT d.message_id, d.account_id, d.silo_draft_id, m.message_id_hdr, m.in_reply_to_hdr,
+SELECT d.message_id, d.account_id, d.marshmail_draft_id, m.message_id_hdr, m.in_reply_to_hdr,
        COALESCE((SELECT array_agg(r.ref_message_id_hdr ORDER BY r.position) FROM message_references r WHERE r.message_id = m.id), '{}'),
        (SELECT rm.message_id_hdr FROM messages rm WHERE rm.id = d.in_reply_to_message_id),
        m.from_addr::text, m.from_name, d.to_addrs, d.cc_addrs, d.bcc_addrs, d.subject, d.body_html, d.body_json,
@@ -515,7 +515,7 @@ ORDER BY d.account_id, d.message_id`, e.accountIDs)
 		var d Draft
 		var raw []byte
 		var attIDs []int64
-		if err := rows.Scan(&msgID, &acc, &d.SiloDraftID, &d.MessageIDHdr, &d.InReplyTo, &d.References, &d.ReplyToMessageIDHdr,
+		if err := rows.Scan(&msgID, &acc, &d.MarshmailDraftID, &d.MessageIDHdr, &d.InReplyTo, &d.References, &d.ReplyToMessageIDHdr,
 			&d.FromEmail, &d.FromName, &d.To, &d.Cc, &d.Bcc, &d.Subject, &d.BodyHTML, &d.BodyJSON,
 			&d.Version, &d.ServerSyncedVersion, &d.UpdatedAt, &d.InternalDate, &raw, &d.RawSize, &attIDs); err != nil {
 			rows.Close()
@@ -609,7 +609,7 @@ func (e *exporter) exportBlobs(blobs map[string]int64) error {
 
 func (e *exporter) exportOutbound() error {
 	rows, err := e.tx.Query(e.ctx, `
-SELECT o.account_id, d.silo_draft_id, o.send_at, o.attempts
+SELECT o.account_id, d.marshmail_draft_id, o.send_at, o.attempts
 FROM outbound o JOIN drafts d ON d.message_id = o.message_id
 WHERE o.account_id = ANY($1) AND o.status IN ('queued', 'sending')
 ORDER BY o.account_id, o.id`, e.accountIDs)
@@ -620,7 +620,7 @@ ORDER BY o.account_id, o.id`, e.accountIDs)
 	for rows.Next() {
 		var acc int64
 		var o Outbound
-		if err := rows.Scan(&acc, &o.SiloDraftID, &o.SendAt, &o.Attempts); err != nil {
+		if err := rows.Scan(&acc, &o.MarshmailDraftID, &o.SendAt, &o.Attempts); err != nil {
 			return err
 		}
 		o.Account = e.accounts[acc]

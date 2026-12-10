@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/testutil/smtptest"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/testutil/smtptest"
 )
 
 func stepNames(r ProtocolResult) []string {
@@ -34,8 +34,8 @@ func freePort(t *testing.T) int {
 }
 
 func TestProbeSMTP(t *testing.T) {
-	host, port := smtptest.Start(t, "silo", "silopass")
-	e := endpoint{Host: host, Port: port, TLS: "none", Username: "silo", Password: "silopass"}
+	host, port := smtptest.Start(t, "marshmail", "marshmailpass")
+	e := endpoint{Host: host, Port: port, TLS: "none", Username: "marshmail", Password: "marshmailpass"}
 
 	ok := probeSMTP(context.Background(), e)
 	if !ok.OK {
@@ -55,7 +55,7 @@ func TestProbeSMTP(t *testing.T) {
 	}
 
 	// STARTTLS requested but not offered: fails at that step, never reaching AUTH.
-	e.TLS, e.Password = "starttls", "silopass"
+	e.TLS, e.Password = "starttls", "marshmailpass"
 	st := probeSMTP(context.Background(), e)
 	if st.OK || lastStep(st).Step != "starttls" {
 		t.Fatalf("starttls on a server without it: %+v", st)
@@ -130,7 +130,7 @@ func TestServiceTestPolicy(t *testing.T) {
 	if err != nil || res.OK() || res.IMAP.Steps[0].OK {
 		t.Fatalf("allowlisted: res=%+v err=%v", res, err)
 	}
-	// Unencrypted transport needs SILO_ALLOW_INSECURE_TRANSPORT.
+	// Unencrypted transport needs MARSHMAIL_ALLOW_INSECURE_TRANSPORT.
 	conn.IMAPTLS = "none"
 	if _, err := New(Options{Config: cfg}).Test(ctx, conn); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("tls none: err = %v", err)

@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mail"
 )
 
 // Errors of the label operations.
@@ -41,7 +41,7 @@ type Label struct {
 	ThreadsUnread int
 	// LocalOnlyFolders: folders where the keyword of the label is not kept
 	// (plan 3.7: the 26 keywords of a maildir folder); its assignments there
-	// live only in Silo.
+	// live only in Marshmail.
 	LocalOnlyFolders []int64
 }
 

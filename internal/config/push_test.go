@@ -16,9 +16,9 @@ func TestPushConfig(t *testing.T) {
 		t.Fatalf("defaults: %+v", c.Push)
 	}
 
-	t.Setenv("SILO_PUSH_EXPO_SEND_URL", "http://127.0.0.1:1/send")
-	t.Setenv("SILO_PUSH_EXPO_RECEIPTS_URL", "http://127.0.0.1:1/receipts")
-	t.Setenv("SILO_PUSH_ENABLED", "false")
+	t.Setenv("MARSHMAIL_PUSH_EXPO_SEND_URL", "http://127.0.0.1:1/send")
+	t.Setenv("MARSHMAIL_PUSH_EXPO_RECEIPTS_URL", "http://127.0.0.1:1/receipts")
+	t.Setenv("MARSHMAIL_PUSH_ENABLED", "false")
 	if c, err = Load(); err != nil {
 		t.Fatal(err)
 	}

@@ -15,13 +15,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/silopost/silo-server/internal/config"
-	"github.com/silopost/silo-server/internal/filters"
-	"github.com/silopost/silo-server/internal/ops"
-	"github.com/silopost/silo-server/internal/push"
-	"github.com/silopost/silo-server/internal/store/sqlcgen"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/config"
+	"github.com/marshmail/marshmail-server/internal/filters"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	"github.com/marshmail/marshmail-server/internal/push"
+	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // TestPushNewMail checks where push.notify comes from against Dovecot: not
@@ -106,7 +106,7 @@ VALUES ($1, $2, 'x', now() + interval '1 hour', 'bearer') RETURNING id`, a.userI
 	// New INBOX mail: one push with the ids of the thread.
 	appendMsg(t, e.other, "INBOX", mailFrom(101, "Jan <jan@firma.pl>", "Private plans", "secret body", time.Now()), nil, time.Now())
 	sync()
-	_, thread := synced("f101@silo.test")
+	_, thread := synced("f101@marshmail.test")
 	waitFor(t, 30*time.Second, "push of new mail", func() bool { return len(sent()) == 1 })
 	var msgs []map[string]any
 	must(t, json.Unmarshal([]byte(sent()[0]), &msgs))
@@ -115,7 +115,7 @@ VALUES ($1, $2, 'x', now() + interval '1 hour', 'bearer') RETURNING id`, a.userI
 		data["accountId"] != "acc_"+strconv.FormatInt(a.id, 36) || data["count"] != float64(1) {
 		t.Fatalf("push = %s", sent()[0])
 	}
-	for _, s := range []string{"Jan", "jan@firma.pl", "Private plans", "secret body", "silo@silo.test"} {
+	for _, s := range []string{"Jan", "jan@firma.pl", "Private plans", "secret body", "marshmail@marshmail.test"} {
 		if strings.Contains(sent()[0], s) {
 			t.Errorf("push contains %q", s)
 		}
@@ -128,13 +128,13 @@ VALUES ($1, $2, 'x', now() + interval '1 hour', 'bearer') RETURNING id`, a.userI
 	must(t, err)
 	appendMsg(t, e.other, "INBOX", mailFrom(102, "News <x@news.test>", "Fresh news", "news", time.Now()), nil, time.Now())
 	sync()
-	id, _ := synced("f102@silo.test")
+	id, _ := synced("f102@marshmail.test")
 	waitFor(t, 30*time.Second, "filter archived f102", func() bool { return !a.labelsOf(id)["INBOX"] })
 	quiet("filtered out of INBOX", 1)
 
 	appendMsg(t, e.other, "INBOX", mailFrom(103, "Ola <ola@firma.pl>", "Hi", "hi", time.Now()), nil, time.Now())
 	sync()
-	synced("f103@silo.test")
+	synced("f103@marshmail.test")
 	waitFor(t, 30*time.Second, "push of mail the filters left in INBOX", func() bool { return len(sent()) == 2 })
 	quiet("left in INBOX by filters", 2)
 }

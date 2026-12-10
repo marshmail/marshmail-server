@@ -9,8 +9,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/silopost/silo-server/internal/filters"
-	"github.com/silopost/silo-server/internal/search"
+	"github.com/marshmail/marshmail-server/internal/filters"
+	"github.com/marshmail/marshmail-server/internal/search"
 )
 
 // Error codes of filters.
@@ -87,7 +87,7 @@ type filterOutput struct{ Body Filter }
 
 type filterIDInput struct {
 	ID     string `path:"id" doc:"f_ id of the filter."`
-	Client string `header:"X-Silo-Client" doc:"Client id, echoed as origin in the events it causes."`
+	Client string `header:"X-Marshmail-Client" doc:"Client id, echoed as origin in the events it causes."`
 }
 
 type createFilterInput struct {

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/silopost/silo-server/internal/store"
-	"github.com/silopost/silo-server/internal/testutil/pgtest"
+	"github.com/marshmail/marshmail-server/internal/store"
+	"github.com/marshmail/marshmail-server/internal/testutil/pgtest"
 )
 
 // TestRebuildCacheCommand: --account queues one rebuild; --all queues every

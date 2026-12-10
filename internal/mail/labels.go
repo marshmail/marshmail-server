@@ -119,7 +119,7 @@ type msgState struct {
 	id, accountID, userID int64
 	isUnread              bool
 	isDraft               bool   // a local draft (drafts row): DRAFT whether or not it is on the server
-	outbound              string // outbound.status of a message sent from Silo ("" if none)
+	outbound              string // outbound.status of a message sent from Marshmail ("" if none)
 	locs                  []loc
 }
 
@@ -285,7 +285,7 @@ VALUES ($1, $2, $3, 'user', $4, 'mirrored') ON CONFLICT DO NOTHING RETURNING id`
 // labels (false = ignore the keyword).
 func (idx *labelIndex) compute(st *msgState, keywordLabel func(kw string) (int64, bool)) desired {
 	d := desired{labels: map[int64]bool{}, isUnread: st.isUnread}
-	// A location flagged \Deleted is already gone for Silo (ADR 0006: without
+	// A location flagged \Deleted is already gone for Marshmail (ADR 0006: without
 	// UIDPLUS a move leaves the source copy flagged until someone expunges it).
 	visible := slices.DeleteFunc(slices.Clone(st.locs), func(l loc) bool { return hasFlag(l.flags, `\Deleted`) })
 	add := func(key string) {
@@ -295,14 +295,14 @@ func (idx *labelIndex) compute(st *msgState, keywordLabel func(kw string) (int64
 	}
 	switch {
 	case st.outbound == OutboundQueued || st.outbound == OutboundSending:
-		// Sent from Silo and waiting for the undo window or the schedule
+		// Sent from Marshmail and waiting for the undo window or the schedule
 		// (plan 3.9): SCHEDULED only, whatever is on the server (the old
 		// copy in Drafts goes once the message is sent).
 		add(LabelScheduled)
 		d.isUnread = false
 		return d
 	case st.isDraft:
-		// A draft written in Silo lives locally before (and while) its copy
+		// A draft written in Marshmail lives locally before (and while) its copy
 		// is in the server's Drafts folder (plan 3.8); a cancelled or failed
 		// send is a draft again.
 		add(LabelDraft)

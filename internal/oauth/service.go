@@ -22,14 +22,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/oauth2"
 
-	"github.com/silopost/silo-server/internal/secrets"
+	"github.com/marshmail/marshmail-server/internal/secrets"
 )
 
 // Errors of the Service.
 var (
 	// ErrNotConfigured: the provider has no client id/secret on this instance.
 	ErrNotConfigured = errors.New("oauth: provider not configured")
-	// ErrInvalidReturnTo: returnTo is not a relative path of Silo.
+	// ErrInvalidReturnTo: returnTo is not a relative path of Marshmail.
 	ErrInvalidReturnTo = errors.New("oauth: returnTo must be a path starting with a single /")
 	// ErrReauthRequired: the provider refused the refresh token
 	// (invalid_grant: revoked, expired, password changed). Only a new
@@ -75,7 +75,7 @@ type Options struct {
 	Keys *secrets.Keyring
 	// Providers are the configured providers (NewProviders).
 	Providers map[string]*Provider
-	// PublicURL is SILO_PUBLIC_URL, the base of the redirect URI.
+	// PublicURL is MARSHMAIL_PUBLIC_URL, the base of the redirect URI.
 	PublicURL string
 	// HTTPClient talks to the token and userinfo endpoints (30 s timeout
 	// when nil).
@@ -144,7 +144,7 @@ func (s *Service) httpCtx(ctx context.Context) context.Context {
 }
 
 // CleanReturnTo validates where the browser goes after the callback: a path
-// of Silo ("/" when empty), never another origin ("//host", "/\host").
+// of Marshmail ("/" when empty), never another origin ("//host", "/\host").
 func CleanReturnTo(p string) (string, error) {
 	if p == "" {
 		return "/", nil

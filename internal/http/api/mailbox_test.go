@@ -21,20 +21,20 @@ import (
 	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/silopost/silo-server/internal/accounts"
-	"github.com/silopost/silo-server/internal/auth"
-	"github.com/silopost/silo-server/internal/blob"
-	"github.com/silopost/silo-server/internal/drafts"
-	"github.com/silopost/silo-server/internal/events"
-	"github.com/silopost/silo-server/internal/filters"
-	siloHTTP "github.com/silopost/silo-server/internal/http"
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/imapx"
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/ops"
-	silosync "github.com/silopost/silo-server/internal/sync"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/accounts"
+	"github.com/marshmail/marshmail-server/internal/auth"
+	"github.com/marshmail/marshmail-server/internal/blob"
+	"github.com/marshmail/marshmail-server/internal/drafts"
+	"github.com/marshmail/marshmail-server/internal/events"
+	"github.com/marshmail/marshmail-server/internal/filters"
+	marshmailHTTP "github.com/marshmail/marshmail-server/internal/http"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/imapx"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/ops"
+	marshmailsync "github.com/marshmail/marshmail-server/internal/sync"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // stack is the whole server over one Postgres and one Dovecot: sync engine,
@@ -45,7 +45,7 @@ type stack struct {
 	noFet http.Handler // same data, but no way to reach the mail server
 	srv   *httptest.Server
 	hub   *events.Hub
-	mgr   *silosync.Manager
+	mgr   *marshmailsync.Manager
 	// view and compose back h (with content fetching).
 	view    *mailview.View
 	compose *drafts.Service
@@ -66,9 +66,9 @@ func newStack(t *testing.T, o stackOpts) *stack {
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	jobs := worker.New(worker.Options{Pool: e.pool, Logger: logger, Concurrency: 2, PollInterval: 200 * time.Millisecond})
-	mgr := silosync.NewManager(silosync.Deps{
+	mgr := marshmailsync.NewManager(marshmailsync.Deps{
 		Pool: e.pool, Keys: e.ring, Blobs: blobs, Logger: logger,
-		Settings: silosync.Settings{MaxConnections: 3, InitialConcurrency: 2, PollInterval: time.Minute, BackfillRate: 50 << 20,
+		Settings: marshmailsync.Settings{MaxConnections: 3, InitialConcurrency: 2, PollInterval: time.Minute, BackfillRate: 50 << 20,
 			MaxMessageBytes: 50 << 20, InsecureTLS: true},
 		Backoff: []time.Duration{100 * time.Millisecond, 200 * time.Millisecond},
 	})
@@ -109,7 +109,7 @@ func newStack(t *testing.T, o stackOpts) *stack {
 		r := chi.NewRouter()
 		api.Mount(r, api.Options{
 			Auth: auth.New(ao), Accounts: accounts.New(accounts.Options{Pool: e.pool, Keys: e.ring, Config: e.cfg}),
-			Sync: silosync.NewService(e.pool), Ops: ops.NewService(e.pool, 100*time.Millisecond),
+			Sync: marshmailsync.NewService(e.pool), Ops: ops.NewService(e.pool, 100*time.Millisecond),
 			View: view, Drafts: compose, Events: hub, Filters: filterSvc, SSEHeartbeat: o.heartbeat, PublicURL: publicURL,
 		})
 		return r
@@ -125,7 +125,7 @@ func newStack(t *testing.T, o stackOpts) *stack {
 
 const (
 	crlf        = "\r\n"
-	logoCID     = "logo@silo.test"
+	logoCID     = "logo@marshmail.test"
 	evilSubject = "Evil HTML"
 )
 
@@ -145,7 +145,7 @@ func b64(b []byte) string {
 }
 
 func hdr(id int, from, subject string, when time.Time) string {
-	return fmt.Sprintf("From: %s%sTo: silo@silo.test%sSubject: %s%sMessage-ID: <m%d@silo.test>%sDate: %s%sMIME-Version: 1.0%s",
+	return fmt.Sprintf("From: %s%sTo: marshmail@marshmail.test%sSubject: %s%sMessage-ID: <m%d@marshmail.test>%sDate: %s%sMIME-Version: 1.0%s",
 		from, crlf, crlf, subject, crlf, id, crlf, when.Format(time.RFC1123Z), crlf, crlf)
 }
 
@@ -222,7 +222,7 @@ func (m *mailbox) appendTo(c *imapclient.Client, folder string, id int, raw []by
 	if err != nil {
 		m.t.Fatalf("APPEND %s: %v", folder, err)
 	}
-	m.raw[fmt.Sprintf("m%d@silo.test", id)] = raw
+	m.raw[fmt.Sprintf("m%d@marshmail.test", id)] = raw
 	return data.UID
 }
 
@@ -365,7 +365,7 @@ func TestMailboxAPI(t *testing.T) {
 	}
 	for i := 0; i < 5; i++ {
 		id := 200 + i
-		raw := []byte(hdr(id, "silo@silo.test", fmt.Sprintf("Sent subject %d", i), when(i)) + "Content-Type: text/plain" + crlf + crlf + "sent" + crlf)
+		raw := []byte(hdr(id, "marshmail@marshmail.test", fmt.Sprintf("Sent subject %d", i), when(i)) + "Content-Type: text/plain" + crlf + crlf + "sent" + crlf)
 		mb.appendTo(c, "Sent", id, raw, true, when(i))
 	}
 	for i := 0; i < 5; i++ {
@@ -522,7 +522,7 @@ func TestMailboxAPI(t *testing.T) {
 		evilMsg = th.Messages[0]
 		m := evilMsg
 		if m.BodyState != "full" || !m.HasHTML || m.From.Email != "anna@firma.pl" || m.From.Name != "Anna" ||
-			len(m.To) != 1 || m.To[0].Email != "silo@silo.test" || m.Bcc == nil || m.Cc == nil ||
+			len(m.To) != 1 || m.To[0].Email != "marshmail@marshmail.test" || m.Bcc == nil || m.Cc == nil ||
 			m.Folder == nil || m.Folder.Role != "inbox" || m.Folder.Name != "INBOX" || !strings.HasPrefix(m.Folder.ID, "f_") ||
 			!slices.Contains(m.LabelIDs, "INBOX") || m.BodyText == "" || m.Date.IsZero() || m.PendingSync {
 			t.Errorf("message: %+v", m)
@@ -576,7 +576,7 @@ func TestMailboxAPI(t *testing.T) {
 			t.Errorf("headers: %v", h)
 		}
 		// Behind the router's SecurityHeaders the handler's caching and CSP win.
-		sh := siloHTTP.SecurityHeaders(siloHTTP.HeaderOptions{PublicURL: publicURL})(s.h)
+		sh := marshmailHTTP.SecurityHeaders(marshmailHTTP.HeaderOptions{PublicURL: publicURL})(s.h)
 		if hh := get(sh, "/messages/"+evilMsg.ID+"/html").Header(); hh.Get("X-Frame-Options") != "SAMEORIGIN" ||
 			hh.Get("Content-Security-Policy") != h.Get("Content-Security-Policy") || !strings.Contains(hh.Get("Cache-Control"), "immutable") ||
 			hh.Get("Referrer-Policy") != "no-referrer" || hh.Get("Cross-Origin-Resource-Policy") != "same-origin" {
@@ -602,7 +602,7 @@ func TestMailboxAPI(t *testing.T) {
 
 	t.Run("raw and attachments", func(t *testing.T) {
 		r := get(s.h, "/messages/"+evilMsg.ID+"/raw")
-		want := mb.raw[fmt.Sprintf("m%d@silo.test", evilID)]
+		want := mb.raw[fmt.Sprintf("m%d@marshmail.test", evilID)]
 		if r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), want) || r.Header().Get("Content-Type") != "message/rfc822" ||
 			!strings.HasPrefix(r.Header().Get("Content-Disposition"), "attachment") {
 			t.Errorf("raw: %d %v (%d bytes, want %d)", r.Code, r.Header(), r.Body.Len(), len(want))
@@ -621,7 +621,7 @@ func TestMailboxAPI(t *testing.T) {
 	})
 
 	t.Run("tenancy", func(t *testing.T) {
-		other := newUserSession(t, s.env, "other@silo.test")
+		other := newUserSession(t, s.env, "other@marshmail.test")
 		bad := []string{
 			"/threads/" + threadOfSubject(evilSubject), "/messages/" + evilMsg.ID + "/html", "/messages/" + evilMsg.ID + "/raw",
 			"/attachments/" + pdfAtt.ID, "/labels?accountId=" + accStr, "/threads?accountId=" + accStr,
@@ -680,7 +680,7 @@ UPDATE messages SET body_state = 'headers', raw_blob_sha256 = NULL, body_text = 
 		}
 		wantAtt()
 		r = get(s.h, "/messages/"+pdfMsg.ID+"/raw")
-		if r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), mb.raw["m107@silo.test"]) {
+		if r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), mb.raw["m107@marshmail.test"]) {
 			t.Errorf("raw on demand: %d", r.Code)
 		}
 	})
@@ -737,12 +737,12 @@ SELECT user_id, $1, 'unused', now() + interval '1 hour', 'bearer' FROM sessions 
 			t.Errorf("label.counts: %s", lc.data)
 		}
 
-		// origin: a modify with X-Silo-Client.
+		// origin: a modify with X-Marshmail-Client.
 		var th api.ThreadDetail
 		get(s.h, "/threads/"+threadOfSubject("Fresh from Thunderbird")).json(&th)
 
 		tid := th.ID
-		r := serve(s.h, as(req{method: "POST", path: "/threads/modify", headers: map[string]string{"X-Silo-Client": "tab-9"},
+		r := serve(s.h, as(req{method: "POST", path: "/threads/modify", headers: map[string]string{"X-Marshmail-Client": "tab-9"},
 			body: map[string]any{"ids": []string{tid}, "removeLabelIds": []string{"UNREAD"}}}))
 		if r.Code != http.StatusOK {
 			t.Fatalf("modify: %d %s", r.Code, r.Body)
@@ -806,7 +806,7 @@ SELECT user_id, $1, 'unused', now() + interval '1 hour', 'bearer' FROM sessions 
 		}
 
 		// Another user's stream does not see our events.
-		other := newUserSession(t, s.env, "other2@silo.test")
+		other := newUserSession(t, s.env, "other2@marshmail.test")
 		so := openSSE(t, s.srv.URL, other, "")
 		mb.appendTo(c, "INBOX", 901, plainMsg(901, "Second fresh", "x", time.Now()), false, time.Now())
 		st.wait(t, 3*time.Second, "second message.new", func(e sseEvent) bool { return e.typ == "message.new" && strings.Contains(e.data, "Second fresh") })
@@ -852,7 +852,7 @@ WHERE m.account_id = $1 AND m.subject = $2`, accID, subject).Scan(&folder, &uid)
 		}
 
 		var lb api.Label
-		r := serve(s.h, as(req{method: "POST", path: "/labels", headers: map[string]string{"X-Silo-Client": "tab-1"},
+		r := serve(s.h, as(req{method: "POST", path: "/labels", headers: map[string]string{"X-Marshmail-Client": "tab-1"},
 			body: map[string]any{"accountId": accStr, "name": "Klienci", "type": "user", "colorBg": "#ff0000"}}))
 		r.json(&lb)
 		if r.Code != http.StatusCreated || lb.Type != "user" || lb.Name != "Klienci" || lb.KeywordState == nil || *lb.KeywordState != "mirrored" ||
@@ -1025,7 +1025,7 @@ WHERE m.account_id = $1 AND m.subject = $2`, accID, subject).Scan(&folder, &uid)
 			t.Errorf("move INBOX: %d %s", r.Code, r.Body)
 		}
 		// Another user cannot move the label (404), nor use it as a parent.
-		other := newUserSession(t, s.env, "parent-other@silo.test")
+		other := newUserSession(t, s.env, "parent-other@marshmail.test")
 		if r := serve(s.h, req{method: "PATCH", path: "/labels/" + leaf.ID, cookie: other.cookie, csrf: other.csrf, body: map[string]any{"parentId": nil}}); r.Code != http.StatusNotFound {
 			t.Errorf("move as another user: %d %s", r.Code, r.Body)
 		}
@@ -1051,7 +1051,7 @@ WHERE m.account_id = $1 AND m.subject = $2`, accID, subject).Scan(&folder, &uid)
 	})
 }
 
-// newUserSession makes another Silo user with a session (no mail account).
+// newUserSession makes another Marshmail user with a session (no mail account).
 func newUserSession(t *testing.T, e *env, email string) login {
 	t.Helper()
 	ctx := context.Background()

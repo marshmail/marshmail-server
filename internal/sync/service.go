@@ -11,8 +11,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/silopost/silo-server/internal/mail"
-	"github.com/silopost/silo-server/internal/worker"
+	"github.com/marshmail/marshmail-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // Errors of the Service.
@@ -59,7 +59,7 @@ type Status struct {
 	InitialSyncDoneAt *time.Time
 	PendingOps        int
 	DeadOps           int
-	// MissingRoles lists roles without a folder that Silo will need (archive:
+	// MissingRoles lists roles without a folder that Marshmail will need (archive:
 	// created by the write-back of the first archive operation, next slice).
 	MissingRoles []string
 	Folders      []FolderInfo

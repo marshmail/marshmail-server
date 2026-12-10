@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-// Parameters fixed by Silo (and advertised in the otpauth URL).
+// Parameters fixed by Marshmail (and advertised in the otpauth URL).
 const (
 	SecretBytes = 20               // 160-bit secret, as recommended by RFC 4226
 	Period      = 30 * time.Second // time step

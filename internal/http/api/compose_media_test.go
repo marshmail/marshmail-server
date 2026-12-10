@@ -17,10 +17,10 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/mailview"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
-	"github.com/silopost/silo-server/internal/testutil/smtptest"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/mailview"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/testutil/smtptest"
 )
 
 // uploadPart posts one file with an explicit content type; inline adds the
@@ -110,7 +110,7 @@ func TestComposeMedia(t *testing.T) {
 		}
 		return id
 	}
-	media, plain, onlyInline := msgOf("m500@silo.test"), msgOf("m501@silo.test"), msgOf("m502@silo.test")
+	media, plain, onlyInline := msgOf("m500@marshmail.test"), msgOf("m501@marshmail.test"), msgOf("m502@marshmail.test")
 	forget := func(mid int64) { // back to a message whose body was never downloaded
 		t.Helper()
 		if _, err := s.pool.Exec(context.Background(), `
@@ -209,7 +209,7 @@ UPDATE blobs SET ref_count = ref_count - 1 WHERE sha256 IN (SELECT blob_sha256 F
 		forget(media)
 		d, _ := createDraft(s.h, media, "forward")
 		if len(d.Warnings) != 0 || d.Subject != "Fwd: Media with PDF" || !strings.Contains(d.BodyHTML, "Look") ||
-			!strings.Contains(d.BodyHTML, `</p><div class="silo_quote"><p>Look <img src="cid:`+logoCID+`"`) || len(d.Attachments) != 2 {
+			!strings.Contains(d.BodyHTML, `</p><div class="marshmail_quote"><p>Look <img src="cid:`+logoCID+`"`) || len(d.Attachments) != 2 {
 			t.Fatalf("forward: %+v", d)
 		}
 		var logo, pdf api.UploadInfo
@@ -264,7 +264,7 @@ UPDATE blobs SET ref_count = ref_count - 1 WHERE sha256 IN (SELECT blob_sha256 F
 		// A text original is quoted as editable paragraphs, without the
 		// verbatim marker.
 		if len(d.Warnings) != 0 || !strings.Contains(d.BodyHTML, "Plain body line") || !strings.Contains(d.BodyHTML, "<blockquote>") ||
-			strings.Contains(d.BodyHTML, "silo_quote") {
+			strings.Contains(d.BodyHTML, "marshmail_quote") {
 			t.Errorf("reply after download: %+v", d)
 		}
 		if n := s.count(`SELECT count(*) FROM messages WHERE id = $1 AND body_state = 'full'`, plain); n != 1 {
@@ -279,7 +279,7 @@ UPDATE blobs SET ref_count = ref_count - 1 WHERE sha256 IN (SELECT blob_sha256 F
 		// verbatim quote, with the inline picture copied (same cid).
 		d, _ = createDraft(s.h, media, "reply")
 		if !strings.Contains(d.BodyHTML, `src="cid:`+logoCID+`"`) || len(d.Attachments) != 1 || !d.Attachments[0].Inline ||
-			!strings.Contains(d.BodyHTML, ` wrote:</p><blockquote class="silo_quote" style="`) {
+			!strings.Contains(d.BodyHTML, ` wrote:</p><blockquote class="marshmail_quote" style="`) {
 			t.Errorf("reply to html: %+v", d)
 		}
 	})
@@ -289,7 +289,7 @@ UPDATE blobs SET ref_count = ref_count - 1 WHERE sha256 IN (SELECT blob_sha256 F
 		var up api.UploadInfo
 		r := uploadPart(s.h, l, "paste.png", "image/png", pic, true)
 		r.json(&up)
-		if r.Code != http.StatusCreated || !up.Inline || up.CID == nil || !strings.HasSuffix(*up.CID, "@silo") || !up.Thumbnail {
+		if r.Code != http.StatusCreated || !up.Inline || up.CID == nil || !strings.HasSuffix(*up.CID, "@marshmail") || !up.Thumbnail {
 			t.Fatalf("inline upload: %d %s", r.Code, r.Body)
 		}
 		if r := uploadPart(s.h, l, "notes.txt", "text/plain", []byte("x"), true); r.Code != http.StatusUnprocessableEntity || r.code() != api.CodeInlineNotImage {

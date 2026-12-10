@@ -8,7 +8,7 @@ import (
 	"github.com/emersion/go-imap/v2"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/silopost/silo-server/internal/mail"
+	"github.com/marshmail/marshmail-server/internal/mail"
 )
 
 // phaseA is the quick start of the initial sync (plan 3.5.3 step 2): the
@@ -241,7 +241,7 @@ type bodyItem struct {
 }
 
 // phaseCBatch downloads the bodies of the newest messages that only have
-// headers (plan 3.5.3 step 4), paced by SILO_SYNC_BACKFILL_RATE.
+// headers (plan 3.5.3 step 4), paced by MARSHMAIL_SYNC_BACKFILL_RATE.
 func (s *session) phaseCBatch(ctx context.Context) (bool, error) {
 	set := s.d.Settings.withDefaults()
 	if set.QuotaPerAccount > 0 {
@@ -255,7 +255,7 @@ func (s *session) phaseCBatch(ctx context.Context) (bool, error) {
 				s.log.Warn("mirror quota reached; body backfill stopped", "used", used)
 				_ = s.tx(ctx, func(tx pgx.Tx) error {
 					return mail.WriteEvent(ctx, tx, s.acc.userID, EventAccountError, map[string]any{
-						"accountId": s.acc.id, "code": ErrCodeQuota, "detail": "SILO_MIRROR_QUOTA_PER_ACCOUNT reached",
+						"accountId": s.acc.id, "code": ErrCodeQuota, "detail": "MARSHMAIL_MIRROR_QUOTA_PER_ACCOUNT reached",
 					})
 				})
 			}

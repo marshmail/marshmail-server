@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/silopost/silo-server/internal/http/api"
-	"github.com/silopost/silo-server/internal/testutil/imaptest"
+	"github.com/marshmail/marshmail-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/testutil/imaptest"
 )
 
 func TestAdminPanel(t *testing.T) {
@@ -249,7 +249,7 @@ func TestAdminPanel(t *testing.T) {
 }
 
 // TestAdminPanelImapMode: admin endpoints work in mode imap, except creating
-// users and setting Silo passwords.
+// users and setting Marshmail passwords.
 func TestAdminPanelImapMode(t *testing.T) {
 	e := newEnv(t)
 	lg := e.login(e.web, imaptest.User, imaptest.Pass)
@@ -265,12 +265,12 @@ func TestAdminPanelImapMode(t *testing.T) {
 	if r.Code != http.StatusOK || len(users.Users) != 1 || len(users.Users[0].Accounts) != 1 {
 		t.Fatalf("list: %d %s", r.Code, r.Body)
 	}
-	if r := serve(e.web, as(lg, req{method: "POST", path: "/admin/users", body: map[string]any{"email": "x@silo.test"}})); r.Code != http.StatusConflict || r.code() != api.CodeNotAvailable {
+	if r := serve(e.web, as(lg, req{method: "POST", path: "/admin/users", body: map[string]any{"email": "x@marshmail.test"}})); r.Code != http.StatusConflict || r.code() != api.CodeNotAvailable {
 		t.Errorf("create in imap mode: %d %s", r.Code, r.Body)
 	}
-	newUserSession(t, e, "other@silo.test")
+	newUserSession(t, e, "other@marshmail.test")
 	var otherID int64
-	if err := e.pool.QueryRow(context.Background(), `SELECT id FROM users WHERE email = 'other@silo.test'`).Scan(&otherID); err != nil {
+	if err := e.pool.QueryRow(context.Background(), `SELECT id FROM users WHERE email = 'other@marshmail.test'`).Scan(&otherID); err != nil {
 		t.Fatal(err)
 	}
 	path := "/admin/users/u_" + strconv.FormatInt(otherID, 36)
@@ -285,7 +285,7 @@ func TestAdminPanelImapMode(t *testing.T) {
 	}
 	// A disabled imap user cannot sign in with the mailbox password either.
 	var selfID int64
-	if err := e.pool.QueryRow(context.Background(), `SELECT id FROM users WHERE email <> 'other@silo.test'`).Scan(&selfID); err != nil {
+	if err := e.pool.QueryRow(context.Background(), `SELECT id FROM users WHERE email <> 'other@marshmail.test'`).Scan(&selfID); err != nil {
 		t.Fatal(err)
 	}
 	if r := serve(e.web, as(lg, req{method: "PATCH", path: path, body: map[string]any{"disabled": true}})); r.Code != http.StatusOK {

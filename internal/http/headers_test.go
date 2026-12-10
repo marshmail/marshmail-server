@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/silopost/silo-server/internal/http/api"
+	"github.com/marshmail/marshmail-server/internal/http/api"
 )
 
 func TestSecurityHeaders(t *testing.T) {
@@ -28,7 +28,7 @@ func TestSecurityHeaders(t *testing.T) {
 		wantHSTS  bool
 	}{
 		{"https", "https://mail.example.com", true, true},
-		{"https, SILO_HSTS=false", "https://mail.example.com", false, false},
+		{"https, MARSHMAIL_HSTS=false", "https://mail.example.com", false, false},
 		{"http", "http://localhost:8080", true, false},
 	} {
 		h := NewRouter(Deps{Logger: logger, HSTS: tc.hsts, API: api.Options{PublicURL: tc.publicURL}})
