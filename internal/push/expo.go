@@ -29,11 +29,11 @@ type expoMessage struct {
 	// Title is empty for a device that presents the notification itself:
 	// without a title, body or channelId Expo sends an FCM data message,
 	// which wakes the app instead of being shown by the system.
-	Title     string   `json:"title,omitempty"`
-	Data      mailData `json:"data"`
-	ChannelID string   `json:"channelId,omitempty"` // Android notification channel (titled messages only)
-	Priority  string   `json:"priority"`
-	Sound     string   `json:"sound,omitempty"` // iOS
+	Title     string `json:"title,omitempty"`
+	Data      any    `json:"data"`                // mailData or clearData
+	ChannelID string `json:"channelId,omitempty"` // Android notification channel (titled messages only)
+	Priority  string `json:"priority"`
+	Sound     string `json:"sound,omitempty"` // iOS
 	// Tag (Android) and CollapseID (iOS) replace the notification shown
 	// for the same account (titled messages only: data messages must not
 	// collapse, each one may name other messages).
@@ -52,6 +52,13 @@ type mailData struct {
 	ThreadID   string   `json:"threadId"`
 	Count      int      `json:"count"`
 	MessageIDs []string `json:"messageIds,omitempty"`
+}
+
+// clearData is the data of a push.clear message: the app removes the
+// notifications it shows. Unknown types are ignored by older apps.
+type clearData struct {
+	V    int    `json:"v"`
+	Type string `json:"type"`
 }
 
 // expoResult is a push ticket or receipt.

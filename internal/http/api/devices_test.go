@@ -282,3 +282,69 @@ func TestDevices(t *testing.T) {
 		}
 	})
 }
+
+func TestDevicesSeen(t *testing.T) {
+	e := newDeviceEnv(t)
+	h := e.router(true)
+	alice := e.user(1)
+	phone, tablet, web := e.session(alice, "bearer"), e.session(alice, "bearer"), e.session(alice, "cookie")
+	for token, s := range map[string]login{"ExpoPushToken[phone]": phone, "ExpoPushToken[tablet]": tablet} {
+		if r := call(h, s, req{method: "POST", path: "/devices", body: map[string]any{"provider": "expo", "pushToken": token, "dataOnly": true}}); r.Code != http.StatusOK {
+			t.Fatalf("register %s: %d %s", token, r.Code, r.Body)
+		}
+	}
+	if _, err := e.pool.Exec(context.Background(), `UPDATE push_devices SET notified = true WHERE user_id = $1`, alice.id); err != nil {
+		t.Fatal(err)
+	}
+	clears := func() int { return e.count(`SELECT count(*) FROM jobs WHERE kind = 'push.clear'`) }
+	notified := func() int {
+		return e.count(`SELECT count(*) FROM push_devices WHERE user_id = $1 AND notified`, alice.id)
+	}
+
+	if r := serve(h, req{method: "POST", path: "/devices/seen"}); r.Code != http.StatusUnauthorized {
+		t.Fatalf("without a session: %d", r.Code)
+	}
+	if r := serve(h, req{method: "POST", path: "/devices/seen", cookie: web.cookie}); r.Code != http.StatusForbidden {
+		t.Fatalf("cookie without CSRF: %d %s", r.Code, r.Body)
+	}
+	if clears() != 0 || notified() != 2 {
+		t.Fatal("a refused call changed something")
+	}
+
+	// From the web: both phones are told to clear.
+	if r := call(h, web, req{method: "POST", path: "/devices/seen"}); r.Code != http.StatusNoContent {
+		t.Fatalf("seen from web: %d %s", r.Code, r.Body)
+	}
+	if clears() != 1 || notified() != 0 {
+		t.Fatalf("after seen from web: %d clear jobs, %d notified", clears(), notified())
+	}
+	// Nothing notified: no job, still 204.
+	if r := call(h, web, req{method: "POST", path: "/devices/seen"}); r.Code != http.StatusNoContent || clears() != 1 {
+		t.Fatalf("second call: %d, %d clear jobs", r.Code, clears())
+	}
+	// From the phone: its own flag is reset, the tablet gets the clear.
+	if _, err := e.pool.Exec(context.Background(), `UPDATE push_devices SET notified = true WHERE user_id = $1`, alice.id); err != nil {
+		t.Fatal(err)
+	}
+	if r := call(h, phone, req{method: "POST", path: "/devices/seen"}); r.Code != http.StatusNoContent {
+		t.Fatalf("seen from the phone: %d %s", r.Code, r.Body)
+	}
+	if clears() != 2 || notified() != 0 {
+		t.Fatalf("after seen from the phone: %d clear jobs, %d notified", clears(), notified())
+	}
+	if n := e.count(`SELECT count(*) FROM jobs WHERE kind = 'push.clear' AND payload->'deviceIds' @> to_jsonb((SELECT id FROM push_devices WHERE push_token = 'ExpoPushToken[phone]'))`); n != 1 {
+		t.Fatalf("the phone is named in %d clear jobs, want only the first", n)
+	}
+
+	t.Run("push switched off", func(t *testing.T) {
+		if _, err := e.pool.Exec(context.Background(), `UPDATE push_devices SET notified = true WHERE user_id = $1`, alice.id); err != nil {
+			t.Fatal(err)
+		}
+		if r := call(e.router(false), web, req{method: "POST", path: "/devices/seen"}); r.Code != http.StatusNoContent {
+			t.Fatalf("seen with push off: %d %s", r.Code, r.Body)
+		}
+		if clears() != 2 || notified() != 2 {
+			t.Fatalf("push off changed something: %d clear jobs, %d notified", clears(), notified())
+		}
+	})
+}

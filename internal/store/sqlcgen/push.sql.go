@@ -71,7 +71,7 @@ func (q *Queries) DeleteSessionPushDeviceExcept(ctx context.Context, arg DeleteS
 }
 
 const getSessionPushDevice = `-- name: GetSessionPushDevice :one
-SELECT id, user_id, session_id, provider, push_token, account_ids, created_at, last_used_at, last_error, data_only FROM push_devices WHERE session_id = $1
+SELECT id, user_id, session_id, provider, push_token, account_ids, created_at, last_used_at, last_error, data_only, notified FROM push_devices WHERE session_id = $1
 `
 
 func (q *Queries) GetSessionPushDevice(ctx context.Context, sessionID int64) (PushDevice, error) {
@@ -88,8 +88,44 @@ func (q *Queries) GetSessionPushDevice(ctx context.Context, sessionID int64) (Pu
 		&i.LastUsedAt,
 		&i.LastError,
 		&i.DataOnly,
+		&i.Notified,
 	)
 	return i, err
+}
+
+const listPushClearTargets = `-- name: ListPushClearTargets :many
+SELECT d.id, d.push_token FROM push_devices d
+JOIN sessions s ON s.id = d.session_id
+WHERE d.id = ANY($1::bigint[]) AND s.expires_at > now()
+ORDER BY d.id
+`
+
+type ListPushClearTargetsRow struct {
+	ID        int64
+	PushToken string
+}
+
+// Devices that still exist among ids (push.clear); live sessions only, as
+// for new mail. The ids come from the job payload that MarkPushSeen built.
+// tenancy: exempt the ids were already scoped to one user by MarkPushSeen
+func (q *Queries) ListPushClearTargets(ctx context.Context, ids []int64) ([]ListPushClearTargetsRow, error) {
+	rows, err := q.db.Query(ctx, listPushClearTargets, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPushClearTargetsRow{}
+	for rows.Next() {
+		var i ListPushClearTargetsRow
+		if err := rows.Scan(&i.ID, &i.PushToken); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listPushMessages = `-- name: ListPushMessages :many
@@ -184,6 +220,44 @@ func (q *Queries) ListPushTargets(ctx context.Context, accountID int64) ([]ListP
 	return items, nil
 }
 
+const markPushSeen = `-- name: MarkPushSeen :many
+WITH own AS (
+  UPDATE push_devices o SET notified = false WHERE o.session_id = $2 AND o.notified
+)
+UPDATE push_devices d SET notified = false
+WHERE d.user_id = $1 AND d.session_id <> $2 AND d.data_only AND d.notified
+RETURNING d.id
+`
+
+type MarkPushSeenParams struct {
+	UserID    int64
+	SessionID int64
+}
+
+// The user looks at their mail on the client of session_id: its own device
+// (if any) clears its notifications locally, and the data-only devices of
+// the user that were notified get a push.clear (their ids are returned).
+// Titled devices are left alone: the system shows their notifications.
+func (q *Queries) MarkPushSeen(ctx context.Context, arg MarkPushSeenParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, markPushSeen, arg.UserID, arg.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pushDeviceFailed = `-- name: PushDeviceFailed :exec
 UPDATE push_devices SET last_error = $2 WHERE id = $1
 `
@@ -199,11 +273,19 @@ func (q *Queries) PushDeviceFailed(ctx context.Context, arg PushDeviceFailedPara
 }
 
 const pushDeviceSent = `-- name: PushDeviceSent :exec
-UPDATE push_devices SET last_used_at = now(), last_error = NULL WHERE id = $1
+UPDATE push_devices SET last_used_at = now(), last_error = NULL, notified = notified OR $1::boolean
+WHERE id = $2
 `
 
-func (q *Queries) PushDeviceSent(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, pushDeviceSent, id)
+type PushDeviceSentParams struct {
+	Notified bool
+	ID       int64
+}
+
+// notified: the message was a new-mail push (not push.clear), so the device
+// now shows notifications that a later "seen" has to clear.
+func (q *Queries) PushDeviceSent(ctx context.Context, arg PushDeviceSentParams) error {
+	_, err := q.db.Exec(ctx, pushDeviceSent, arg.Notified, arg.ID)
 	return err
 }
 
@@ -213,7 +295,7 @@ VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (provider, push_token) DO UPDATE SET
   user_id = EXCLUDED.user_id, session_id = EXCLUDED.session_id, account_ids = EXCLUDED.account_ids,
   data_only = EXCLUDED.data_only, last_used_at = now(), last_error = NULL
-RETURNING id, user_id, session_id, provider, push_token, account_ids, created_at, last_used_at, last_error, data_only
+RETURNING id, user_id, session_id, provider, push_token, account_ids, created_at, last_used_at, last_error, data_only, notified
 `
 
 type UpsertPushDeviceParams struct {
@@ -249,6 +331,7 @@ func (q *Queries) UpsertPushDevice(ctx context.Context, arg UpsertPushDevicePara
 		&i.LastUsedAt,
 		&i.LastError,
 		&i.DataOnly,
+		&i.Notified,
 	)
 	return i, err
 }

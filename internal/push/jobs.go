@@ -29,12 +29,13 @@ type ticketRef struct {
 	DeviceID int64  `json:"deviceId"`
 }
 
-// RegisterJobs binds push.notify and push.receipts. Both are general jobs
-// (no account id), so they never wait behind the IMAP operations of an
-// account. With push switched off they do nothing.
+// RegisterJobs binds push.notify, push.clear and push.receipts. All are
+// general jobs (no account id), so they never wait behind the IMAP operations
+// of an account. With push switched off they do nothing.
 func (s *Service) RegisterJobs(w *worker.Worker) {
 	w.Register(mail.JobPushNotify, s.runNotify)
 	w.Register(JobReceipts, s.runReceipts)
+	w.Register(JobClear, s.runClear)
 }
 
 // MaxNotifiedMessages is the largest burst whose messages the push names
@@ -91,12 +92,19 @@ func (s *Service) runNotify(ctx context.Context, job worker.Job) error {
 			out[i].Tag, out[i].CollapseID = "mail-"+data.AccountID, "mail-"+data.AccountID
 		}
 	}
+	return s.sendAll(ctx, out, devices, true)
+}
+
+// sendAll sends out to devices (same order) in chunks and queues
+// push.receipts for the tickets. newMail: the messages are new-mail pushes, so
+// their devices now show notifications (push_devices.notified).
+func (s *Service) sendAll(ctx context.Context, out []expoMessage, devices []int64, newMail bool) error {
 	var tickets []ticketRef
 	// A retried job sends the chunks that went out before the failure again;
 	// a user has far fewer than 100 devices, so there is one chunk.
 	for start := 0; start < len(out); start += expoMaxMessages {
 		end := min(start+expoMaxMessages, len(out))
-		got, err := s.sendChunk(ctx, out[start:end], devices[start:end])
+		got, err := s.sendChunk(ctx, out[start:end], devices[start:end], newMail)
 		if err != nil {
 			return err
 		}
@@ -117,7 +125,8 @@ func (s *Service) runNotify(ctx context.Context, job worker.Job) error {
 // A request refused with a 4xx other than 429 (e.g. tokens of different
 // Expo projects together) is sent again one message at a time; a single
 // message refused so records the error on its device.
-func (s *Service) sendChunk(ctx context.Context, msgs []expoMessage, devices []int64) ([]ticketRef, error) {
+// newMail: see sendAll.
+func (s *Service) sendChunk(ctx context.Context, msgs []expoMessage, devices []int64, newMail bool) ([]ticketRef, error) {
 	res, err := s.expo.send(ctx, msgs)
 	if err != nil {
 		re, ok := asRequestError(err)
@@ -127,7 +136,7 @@ func (s *Service) sendChunk(ctx context.Context, msgs []expoMessage, devices []i
 		if len(msgs) > 1 {
 			var out []ticketRef
 			for i := range msgs {
-				got, err := s.sendChunk(ctx, msgs[i:i+1], devices[i:i+1])
+				got, err := s.sendChunk(ctx, msgs[i:i+1], devices[i:i+1], newMail)
 				if err != nil {
 					return nil, err
 				}
@@ -145,7 +154,7 @@ func (s *Service) sendChunk(ctx context.Context, msgs []expoMessage, devices []i
 			return nil, err
 		}
 		if t.Status == "ok" {
-			if err := q.PushDeviceSent(ctx, devices[i]); err != nil {
+			if err := q.PushDeviceSent(ctx, sqlcgen.PushDeviceSentParams{ID: devices[i], Notified: newMail}); err != nil {
 				return nil, err
 			}
 			if t.ID != "" {
@@ -173,6 +182,46 @@ func (s *Service) deviceFailed(ctx context.Context, device int64, msg string) er
 	return sqlcgen.New(s.o.Pool).PushDeviceFailed(ctx, sqlcgen.PushDeviceFailedParams{
 		ID: device, LastError: pgtype.Text{String: msg, Valid: true},
 	})
+}
+
+// JobClear is the general job that tells data-only devices to remove the
+// notifications they show. Payload: clearPayload.
+const JobClear = "push.clear"
+
+// clearPayload lists the devices to clear (push_devices ids).
+type clearPayload struct {
+	DeviceIDs []int64 `json:"deviceIds"`
+}
+
+// runClear is push.clear: one data message {"v":1,"type":"clear"} per
+// device, which the app answers by removing its notifications (and with them
+// the launcher badge, which on Android is their count). It has nothing but
+// "to", "priority" and "data": a title or channelId would turn it into an
+// FCM notification message, which the system shows instead of waking the
+// app. Devices removed in the meantime are skipped. Errors are handled as in
+// runNotify, and a failed request retries the job.
+func (s *Service) runClear(ctx context.Context, job worker.Job) error {
+	if !s.Enabled() {
+		return nil
+	}
+	var p clearPayload
+	if err := json.Unmarshal(job.Payload, &p); err != nil {
+		return worker.Permanent(err)
+	}
+	targets, err := sqlcgen.New(s.o.Pool).ListPushClearTargets(ctx, p.DeviceIDs)
+	if err != nil {
+		return err
+	}
+	if len(targets) == 0 {
+		return nil
+	}
+	out := make([]expoMessage, len(targets))
+	devices := make([]int64, len(targets))
+	for i, t := range targets {
+		devices[i] = t.ID
+		out[i] = expoMessage{To: t.PushToken, Data: clearData{V: 1, Type: "clear"}, Priority: "high"}
+	}
+	return s.sendAll(ctx, out, devices, false)
 }
 
 // runReceipts is push.receipts: DeviceNotRegistered deletes the device,

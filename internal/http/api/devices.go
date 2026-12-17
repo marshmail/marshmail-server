@@ -73,7 +73,8 @@ func (d *deps) registerDevices(a huma.API) {
 			"422 invalid_account when accountIds names an account the user does not have. " +
 			"Notifications carry no message content: data " +
 			"`{v: 1, type: \"mail\", accountId, threadId, count, messageIds}` (messageIds, newest first, only for bursts of " +
-			"at most 5 messages) with a generic title, or for dataOnly devices without a title or channel (Android channel `mail` for the titled form).",
+			"at most 5 messages) with a generic title, or for dataOnly devices without a title or channel (Android channel `mail` for the titled form). " +
+			"A dataOnly device also gets `{v: 1, type: \"clear\"}` (no title) after POST /devices/seen: it removes its notifications.",
 		Errors: []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity},
 	}), func(ctx context.Context, in *struct{ Body RegisterDevice }) (*deviceOutput, error) {
 		reg := push.Registration{Provider: in.Body.Provider, Token: in.Body.PushToken, DataOnly: in.Body.DataOnly}
@@ -105,6 +106,24 @@ func (d *deps) registerDevices(a huma.API) {
 			return nil, d.pushError(err)
 		}
 		return &deviceOutput{Body: deviceOf(dev)}, nil
+	})
+
+	huma.Register(a, d.secured(huma.Operation{
+		OperationID: "markDevicesSeen", Method: http.MethodPost, Path: "/devices/seen", Tags: []string{"devices"},
+		Summary: "Tell the user's other devices to remove their notifications",
+		Description: "Call when the user is looking at their mail on this client (web or app), also right after opening it from a notification. " +
+			"Any session may call it (cookie with CSRF, or bearer); no body. The user's other devices that registered with dataOnly " +
+			"and were sent new mail since the last call get a data push `{v: 1, type: \"clear\"}` (no title), which the app answers by removing " +
+			"its notifications and so the launcher badge. The device of this session, if any, clears its notifications itself and is not sent to; " +
+			"devices without dataOnly are not touched (the system shows their notifications). Always 204, also when nothing was sent and " +
+			"when push is switched off, so clients need not check GET /meta push.providers. Cheap: one UPDATE and at most one queued job.",
+		DefaultStatus: http.StatusNoContent,
+		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden},
+	}), func(ctx context.Context, _ *struct{}) (*struct{}, error) {
+		if err := d.push.Seen(ctx, sessionFrom(ctx)); err != nil {
+			return nil, d.pushError(err)
+		}
+		return nil, nil
 	})
 
 	huma.Register(a, d.secured(huma.Operation{

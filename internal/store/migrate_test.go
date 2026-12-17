@@ -10,8 +10,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// latestVersion is the number of the newest migration (000055_rename_marshmail; phase 4 has 000006..000009).
-const latestVersion = 55
+// latestVersion is the number of the newest migration (000056_push_devices_notified; phase 4 has 000006..000009).
+const latestVersion = 56
 
 // appTables is every table created by the migrations (schema_migrations excluded).
 var appTables = []string{

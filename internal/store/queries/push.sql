@@ -50,7 +50,31 @@ WHERE m.account_id = sqlc.arg(account_id) AND m.id = ANY(sqlc.arg(ids)::bigint[]
 ORDER BY m.internal_date DESC, m.id DESC;
 
 -- name: PushDeviceSent :exec
-UPDATE push_devices SET last_used_at = now(), last_error = NULL WHERE id = $1;
+-- notified: the message was a new-mail push (not push.clear), so the device
+-- now shows notifications that a later "seen" has to clear.
+UPDATE push_devices SET last_used_at = now(), last_error = NULL, notified = notified OR sqlc.arg(notified)::boolean
+WHERE id = sqlc.arg(id);
+
+-- name: MarkPushSeen :many
+-- The user looks at their mail on the client of session_id: its own device
+-- (if any) clears its notifications locally, and the data-only devices of
+-- the user that were notified get a push.clear (their ids are returned).
+-- Titled devices are left alone: the system shows their notifications.
+WITH own AS (
+  UPDATE push_devices o SET notified = false WHERE o.session_id = sqlc.arg(session_id) AND o.notified
+)
+UPDATE push_devices d SET notified = false
+WHERE d.user_id = sqlc.arg(user_id) AND d.session_id <> sqlc.arg(session_id) AND d.data_only AND d.notified
+RETURNING d.id;
+
+-- name: ListPushClearTargets :many
+-- Devices that still exist among ids (push.clear); live sessions only, as
+-- for new mail. The ids come from the job payload that MarkPushSeen built.
+-- tenancy: exempt the ids were already scoped to one user by MarkPushSeen
+SELECT d.id, d.push_token FROM push_devices d
+JOIN sessions s ON s.id = d.session_id
+WHERE d.id = ANY(sqlc.arg(ids)::bigint[]) AND s.expires_at > now()
+ORDER BY d.id;
 
 -- name: PushDeviceFailed :exec
 UPDATE push_devices SET last_error = $2 WHERE id = $1;

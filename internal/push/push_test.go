@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -717,5 +718,188 @@ func TestRegister(t *testing.T) {
 	}
 	if got := RedactToken("ExponentPushToken[abcdefghijkl]"); strings.Contains(got, "abcdefghijkl") {
 		t.Errorf("RedactToken = %q", got)
+	}
+}
+
+// setDataOnly re-registers the device of a session as data-only.
+func (e *env) setDataOnly(s sqlcgen.Session, token string) sqlcgen.PushDevice {
+	e.t.Helper()
+	d, err := e.svc.Register(e.ctx, s, Registration{Provider: "expo", Token: token, DataOnly: true})
+	must(e.t, err)
+	return d
+}
+
+func (e *env) notified(id int64) bool {
+	e.t.Helper()
+	var b bool
+	must(e.t, testPool.QueryRow(e.ctx, `SELECT notified FROM push_devices WHERE id = $1`, id).Scan(&b))
+	return b
+}
+
+// clearJobs returns the pending push.clear jobs naming one of the devices.
+func (e *env) clearJobs(devices ...int64) []worker.Job {
+	e.t.Helper()
+	var out []worker.Job
+	for _, j := range e.jobs(JobClear) {
+		var p clearPayload
+		must(e.t, json.Unmarshal(j.Payload, &p))
+		for _, id := range p.DeviceIDs {
+			if slices.Contains(devices, id) {
+				out = append(out, j)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// TestNotifiedFlag: a successful new-mail push sets notified; a failed one
+// does not.
+func TestNotifiedFlag(t *testing.T) {
+	e := newEnv(t)
+	if e.notified(e.device.ID) {
+		t.Fatal("notified before any push")
+	}
+	e.deliver(e.account, e.inbox, "alice@example.org", true)
+	must(t, e.runNotify())
+	if !e.notified(e.device.ID) {
+		t.Error("notified not set after a successful push")
+	}
+
+	e = newEnv(t)
+	e.expo.ticket = func(string) map[string]any {
+		return map[string]any{"status": "error", "message": "slow down", "details": map[string]any{"error": "MessageRateExceeded"}}
+	}
+	e.deliver(e.account, e.inbox, "alice@example.org", true)
+	must(t, e.runNotify())
+	if e.notified(e.device.ID) {
+		t.Error("notified set although the push failed")
+	}
+}
+
+func TestSeen(t *testing.T) {
+	e := newEnv(t)
+	own := e.setDataOnly(e.session, e.token)
+	tablet := e.setDataOnly(e.newSession(), "ExpoPushToken[tablet]")
+	titled := e.register(e.newSession(), "ExpoPushToken[titled]", nil)
+	// A device of another user is never touched.
+	other := newEnv(t)
+	otherDev := other.setDataOnly(other.session, other.token)
+	_, err := testPool.Exec(e.ctx, `UPDATE push_devices SET notified = true WHERE id = ANY($1)`, []int64{own.ID, tablet.ID, titled.ID, otherDev.ID})
+	must(t, err)
+
+	// Seen from the web (a cookie session has no device).
+	var web sqlcgen.Session
+	must(t, testPool.QueryRow(e.ctx, `
+INSERT INTO sessions (user_id, token_hash, csrf_token, expires_at, kind) VALUES ($1, $2, 'x', now() + interval '1 hour', 'cookie')
+RETURNING id, user_id, kind`, e.userID, []byte(fmt.Sprintf("web-%d", seq.Add(1)))).Scan(&web.ID, &web.UserID, &web.Kind))
+	must(t, e.svc.Seen(e.ctx, web))
+	jobs := e.clearJobs(own.ID, tablet.ID)
+	if len(jobs) != 1 {
+		t.Fatalf("push.clear jobs = %d, want 1", len(jobs))
+	}
+	var p clearPayload
+	must(t, json.Unmarshal(jobs[0].Payload, &p))
+	slices.Sort(p.DeviceIDs)
+	if want := []int64{own.ID, tablet.ID}; !slices.Equal(p.DeviceIDs, want) {
+		t.Errorf("devices to clear = %v, want %v", p.DeviceIDs, want)
+	}
+	if e.notified(own.ID) || e.notified(tablet.ID) {
+		t.Error("notified not reset for the data-only devices")
+	}
+	if !e.notified(titled.ID) || !e.notified(otherDev.ID) {
+		t.Error("a titled device or another user's device was reset")
+	}
+	if len(e.clearJobs(titled.ID, otherDev.ID)) != 0 {
+		t.Error("push.clear queued for a titled or foreign device")
+	}
+
+	// Nothing notified any more: no second job.
+	must(t, e.svc.Seen(e.ctx, web))
+	if n := len(e.clearJobs(own.ID, tablet.ID)); n != 1 {
+		t.Errorf("push.clear jobs after a second call = %d, want 1", n)
+	}
+
+	// From the app: its own device is reset but not sent to.
+	_, err = testPool.Exec(e.ctx, `UPDATE push_devices SET notified = true WHERE id = ANY($1)`, []int64{own.ID, tablet.ID})
+	must(t, err)
+	must(t, e.svc.Seen(e.ctx, e.session))
+	if e.notified(own.ID) || e.notified(tablet.ID) {
+		t.Error("notified not reset after seen from the app")
+	}
+	var ids []int64
+	for _, j := range e.clearJobs(own.ID, tablet.ID) {
+		var q clearPayload
+		must(t, json.Unmarshal(j.Payload, &q))
+		ids = append(ids, q.DeviceIDs...)
+	}
+	if slices.Contains(ids, own.ID) && countOf(ids, own.ID) != 1 || countOf(ids, tablet.ID) != 2 {
+		t.Errorf("devices over both calls = %v: own device must be named once (first call), tablet twice", ids)
+	}
+}
+
+func countOf(ids []int64, id int64) int {
+	n := 0
+	for _, x := range ids {
+		if x == id {
+			n++
+		}
+	}
+	return n
+}
+
+func TestSeenPushDisabled(t *testing.T) {
+	e := newEnv(t)
+	dev := e.setDataOnly(e.session, e.token)
+	_, err := testPool.Exec(e.ctx, `UPDATE push_devices SET notified = true WHERE id = $1`, dev.ID)
+	must(t, err)
+	off := New(Options{Pool: testPool, Config: config.PushConfig{Enabled: false}})
+	must(t, off.Seen(e.ctx, e.newSession()))
+	if !e.notified(dev.ID) || len(e.clearJobs(dev.ID)) != 0 {
+		t.Error("Seen with push off changed something")
+	}
+}
+
+func TestClearMessage(t *testing.T) {
+	e := newEnv(t)
+	dev := e.setDataOnly(e.session, e.token)
+	_, err := testPool.Exec(e.ctx, `UPDATE push_devices SET notified = true WHERE id = $1`, dev.ID)
+	must(t, err)
+	payload, _ := json.Marshal(clearPayload{DeviceIDs: []int64{dev.ID, dev.ID + 1000000}})
+	must(t, e.svc.runClear(e.ctx, worker.Job{Kind: JobClear, Payload: payload}))
+	if len(e.expo.raw) != 1 {
+		t.Fatalf("send requests = %d, want 1", len(e.expo.raw))
+	}
+	want := `[{"to":"` + e.token + `","data":{"v":1,"type":"clear"},"priority":"high"}]`
+	if e.expo.raw[0] != want {
+		t.Errorf("clear message\n got %s\nwant %s", e.expo.raw[0], want)
+	}
+}
+
+func TestClearDeviceNotRegistered(t *testing.T) {
+	e := newEnv(t)
+	dev := e.setDataOnly(e.session, e.token)
+	e.expo.ticket = func(string) map[string]any {
+		return map[string]any{"status": "error", "message": "gone", "details": map[string]any{"error": "DeviceNotRegistered"}}
+	}
+	payload, _ := json.Marshal(clearPayload{DeviceIDs: []int64{dev.ID}})
+	must(t, e.svc.runClear(e.ctx, worker.Job{Kind: JobClear, Payload: payload}))
+	if e.deviceExists(dev.ID) {
+		t.Error("device kept after DeviceNotRegistered on a clear")
+	}
+}
+
+// A failed clear request retries the job; a clear does not set notified.
+func TestClearRetryAndFlag(t *testing.T) {
+	e := newEnv(t)
+	dev := e.setDataOnly(e.session, e.token)
+	e.expo.fail, e.expo.failCode = 1, http.StatusServiceUnavailable
+	payload, _ := json.Marshal(clearPayload{DeviceIDs: []int64{dev.ID}})
+	if err := e.svc.runClear(e.ctx, worker.Job{Kind: JobClear, Payload: payload}); err == nil {
+		t.Fatal("a 503 did not fail the job")
+	}
+	must(t, e.svc.runClear(e.ctx, worker.Job{Kind: JobClear, Payload: payload}))
+	if e.notified(dev.ID) {
+		t.Error("a clear set notified")
 	}
 }

@@ -288,7 +288,7 @@ stable `code`. `GET /healthz` is the health check; `GET /api/v1/meta` reports th
 | Compose | `POST /uploads`, `POST /drafts`, `GET/PUT/DELETE /drafts/{id}`, `POST /drafts/{id}/send`, `POST /outbound/{id}/cancel`, `GET /contacts/autocomplete` |
 | Search, snooze, filters, settings | `GET /search/suggest`, `DELETE /search/history`, `POST/DELETE /threads/{id}/snooze`, `GET /snooze/presets`, `/filters` CRUD, `POST /filters/{id}/apply`, `GET/PATCH /settings` |
 | Events | `GET /events` (SSE), `GET /events/poll` |
-| Push devices | `POST /devices`, `GET /devices/current`, `DELETE /devices/{id}` |
+| Push devices | `POST /devices`, `GET /devices/current`, `DELETE /devices/{id}`, `POST /devices/seen` |
 
 Compatibility rules for API changes and `minWebVersion` are in [CONTRIBUTING.md](CONTRIBUTING.md);
 version pairs are listed in the
@@ -900,6 +900,7 @@ device registered never contacts Expo.
 | `POST /devices` `{provider: "expo", pushToken, accountIds?, dataOnly?}` | registers the device of the current session (`200` with the device). `pushToken` is an `ExponentPushToken[...]`/`ExpoPushToken[...]` (at most 255 characters, else `400 validation_failed`); `accountIds` limits push to these accounts of the user (`acc_` ids; omitted or `null`: all, also accounts added later; another user's account: `422 invalid_account`). A session has one device: registering again updates it. The same token registered by another session moves to this one (signing in again on the same phone leaves no duplicate). `dataOnly: true`: the app presents the notification itself (see below); omitted: the titled push. |
 | `GET /devices/current` | the device of the current session with `lastError` (`404` when none) |
 | `DELETE /devices/{id}` | removes a device of the user (`204`, `404` for other users' devices) |
+| `POST /devices/seen` | the user is looking at their mail on this client (web or app), also right after opening it from a notification: the user's other `dataOnly` devices that were sent new mail since the last call get a `push.clear` message (see below); the device of this session is not sent to (it clears its own notifications). No body, any session (cookie with CSRF, or bearer), always `204`, also with push switched off |
 | `GET /messages?ids=m_1,m_2` | sender, subject, snippet, date, thread and account of up to 50 messages of the user, newest first; ids of other users or unknown ones are left out (what a `dataOnly` app shows in its notification) |
 
 Signing out (`DELETE /session`, `DELETE /sessions/{id}`) or the expiry of the
@@ -948,6 +949,26 @@ which the app shows as one "N new messages"; `tag` (Android) and
 `collapseId` (iOS) replace the previous notification of the same account
 (titled form only: data messages must not collapse). Expo and the push
 provider see the device token, these ids and the time.
+
+**Clearing notifications.** A `dataOnly` app shows its notifications itself, so
+the system cannot remove them when the user reads the mail elsewhere, and the
+launcher badge (on Android the count of shown notifications) would stay. A
+client therefore calls `POST /devices/seen` when the user looks at their mail
+(on opening and on every return to it). `push_devices.notified` is set when a
+new-mail push to the device was accepted; the call resets it for the caller's
+own device and, for the user's other `dataOnly` devices that had it set,
+resets it and queues the job `push.clear`, which sends
+
+```json
+{"to": "ExponentPushToken[...]", "priority": "high", "data": {"v": 1, "type": "clear"}}
+```
+
+and nothing else: a title or channel would make it a notification message that
+the system shows instead of waking the app. The app removes its notifications
+on receipt. Devices without `dataOnly` are not touched. Version stays 1
+(older apps ignore a `type` other than `mail`). Errors are handled as for new
+mail. A `push.notify` already queued sets `notified` again, so mail that
+arrives right after the user looked is still notified.
 
 **Errors.** A ticket or receipt `DeviceNotRegistered` deletes the device;
 other per-message errors are stored in `lastError` without a retry; HTTP 429,
@@ -1217,6 +1238,7 @@ Migrations of phase 6:
 |---|---|
 | `000053_push_devices` | `push_devices` (push device of a bearer session, see [Push notifications](#push-notifications)) |
 | `000054_push_devices_data_only` | `push_devices.data_only` (the app presents the notification itself) |
+| `000056_push_devices_notified` | `push_devices.notified` (a new-mail push was sent since the notifications were last cleared) |
 
 General jobs (table `jobs`, run by the worker of `serve`; per-account sync work and the
 cache rebuild run in the sync engine):
@@ -1230,6 +1252,7 @@ cache rebuild run in the sync engine):
 | `filter_eval` | ingest (new INBOX mail of accounts with filters) | runs the enabled filters on new messages |
 | `filter_apply` | `POST /filters/{id}/apply` | applies a filter to existing mail, then `filter.applied` |
 | `push.notify` | incremental sync (new INBOX mail), `filter_eval` (new mail left in INBOX) | push notification to the user's devices, 2 s later |
+| `push.clear` | `POST /devices/seen` (a notified `dataOnly` device of the user) | data message that makes the app remove its notifications |
 | `push.receipts` | `push.notify` | reads the Expo delivery receipts 15 min after a send |
 | `metadata_restore` | `import-metadata` | applies staged label assignments and snoozes as the sync ingests their messages (every minute, gives up after 24 h) |
 

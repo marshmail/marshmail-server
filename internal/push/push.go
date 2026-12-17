@@ -9,7 +9,10 @@
 // without content: the ids the app needs to open the mail, with a generic,
 // localized title, or with no title at all to a device that presents the
 // notification itself (data-only: the app fetches sender, subject and
-// snippet from this server). push.receipts reads the delivery receipts 15 minutes later.
+// snippet from this server). Seen (POST /devices/seen) queues push.clear, a
+// data message {"v":1,"type":"clear"} that makes such an app remove its
+// notifications when the user reads their mail on another client.
+// push.receipts reads the delivery receipts 15 minutes later.
 package push
 
 import (
@@ -28,6 +31,7 @@ import (
 	"github.com/marshmail/marshmail-server/internal/auth"
 	"github.com/marshmail/marshmail-server/internal/config"
 	"github.com/marshmail/marshmail-server/internal/store/sqlcgen"
+	"github.com/marshmail/marshmail-server/internal/worker"
 )
 
 // Errors of the device operations.
@@ -208,4 +212,33 @@ func RedactToken(token string) string {
 		return "…"
 	}
 	return token[:keep] + "…" + token[len(token)-2:]
+}
+
+// Seen records that the user is looking at their mail on the client of sess
+// (web or app), opened directly or from a notification: the notifications of the
+// user's other data-only devices are stale then, so push.clear is queued for
+// those that were notified since the last time. The caller's own device
+// clears its notifications locally and is not sent to. Devices that show a
+// system notification (not data-only) are left alone: the system owns those
+// notifications, and a data message would not reach app code that
+// understands it. A no-op with push switched off, so that clients need not
+// know about push.
+func (s *Service) Seen(ctx context.Context, sess sqlcgen.Session) error {
+	if !s.Enabled() {
+		return nil
+	}
+	err := pgx.BeginFunc(ctx, s.o.Pool, func(tx pgx.Tx) error {
+		ids, err := sqlcgen.New(tx).MarkPushSeen(ctx, sqlcgen.MarkPushSeenParams{UserID: sess.UserID, SessionID: sess.ID})
+		if err != nil || len(ids) == 0 {
+			return err
+		}
+		// In the same transaction: a reset flag without its job would leave
+		// the notifications on the device until the next mail.
+		_, err = worker.Enqueue(ctx, tx, worker.NewJob{Kind: JobClear, Payload: clearPayload{DeviceIDs: ids}})
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("push: seen: %w", err)
+	}
+	return nil
 }

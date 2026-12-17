@@ -313,6 +313,7 @@ type PushDevice struct {
 	LastUsedAt pgtype.Timestamptz
 	LastError  pgtype.Text
 	DataOnly   bool
+	Notified   bool
 }
 
 type SearchHistory struct {
